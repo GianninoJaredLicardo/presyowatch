@@ -9,6 +9,7 @@ from models import DtiNotice, Listing, Market, Product, Review, ScanEvent
 from utils.helpers import log_action, refresh_rules_for_product, role_required, vendor_stats
 from utils import file_store
 from utils.commodities import CATEGORIES
+from utils.compare import my_position
 from utils.csv_import import parse_listing_file
 from utils.notifications import notify, settle_dti_notices
 from utils.qr_generator import is_local_network_url, public_base_url, vendor_qr_url
@@ -66,6 +67,7 @@ def dashboard():
         "vendor_dashboard.html",
         listings=listings,
         dti_notices=dti_notices,
+        my_compare=my_position(current_user.user_id, limit=5),
         flagged_items=[l for l in listings if l.is_price_flagged],
         # LGU price warnings from Flagged Vendors; one clears once the vendor updates that listing.
         warnings=[l for l in listings if l.lgu_warned_at and l.lgu_warned_at >= (l.updated_at or l.lgu_warned_at)],

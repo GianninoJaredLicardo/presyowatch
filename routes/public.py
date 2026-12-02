@@ -25,6 +25,22 @@ def home():
     return render_template("home.html", trends=trends)
 
 
+@bp.route("/compare")
+def compare():
+    """Price comparison dashboard: every vendor's price for a commodity, ranked. Open to everyone."""
+    from utils.compare import compare_product, overview
+    city = request.args.get("city")
+    city = city if city in ("Cebu City", "Lapu-Lapu City") else None
+    product_id = request.args.get("product_id", type=int)
+    rows = overview(city)
+    data = compare_product(product_id, city) if product_id else None
+    if product_id and data is None:
+        abort(404)
+    me = current_user.user_id if current_user.is_authenticated and current_user.role == "vendor" else None
+    return render_template("compare.html", rows=rows, data=data, city=city, product_id=product_id, me=me,
+                           can_notice=current_user.is_authenticated and current_user.role == "dti_da")
+
+
 @bp.route("/prices/search")
 def price_search():
     q = request.args.get("q", "").strip().lower()

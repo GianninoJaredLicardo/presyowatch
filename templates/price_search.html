@@ -27,7 +27,8 @@
 
 <!-- Compare Prices Button -->
 {% if results|length > 1 %}
-<div class="d-flex justify-content-end mb-3">
+<div class="d-flex justify-content-end gap-2 mb-3">
+  <a class="btn-pw-outline btn-sm-pw" href="{{ url_for('public.compare') }}"><i class="fa-solid fa-chart-simple"></i> Compare dashboard</a>
   <button class="btn-pw-outline btn-sm-pw" data-bs-toggle="modal" data-bs-target="#compareModal">
     <i class="fa-solid fa-scale-balanced"></i> Compare Prices
   </button>

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verified %}
+{% set hide_nav = not nav_current_user.is_authenticated %}
+{% block title %}Compare Prices — PresyoWatch{% endblock %}
+{% block content %}
+<h4 class="page-title mb-1">Compare Prices</h4>
+<p class="small text-muted mb-3">See every vendor's current price for a commodity, cheapest first.</p>
+
+<form method="GET" class="cmp-filters" id="cmpForm">
+  {% if city %}<input type="hidden" name="city" value="{{ city }}">{% endif %}
+  <select class="input-pw" id="cmpProduct" name="product_id">
+    <option value="">Search a commodity to compare</option>
+    {% for r in rows|sort(attribute='product.product_name') %}
+    <option value="{{ r.product.product_id }}" data-sub="{{ r.count }} vendor{{ 's' if r.count != 1 }}"
+            {{ 'selected' if product_id == r.product.product_id }}>{{ r.product.product_name }}</option>
+    {% endfor %}
+  </select>
+</form>
+<div class="dti-seg cmp-seg">
+  {% for label, c in [('All areas', none), ('Cebu City', 'Cebu City'), ('Lapu-Lapu City', 'Lapu-Lapu City')] %}
+  <a href="{{ url_for('public.compare', product_id=product_id, city=c) }}" class="{{ 'active' if city == c }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if data %}
+  {# ---------------- one commodity: ranked vendors ---------------- #}
+  <div class="pw-card white cmp-head">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div class="min-w-0">
+        <div class="pt-name">{{ data.product.product_name }}</div>
+        <div class="cmp-big">{{ data.count }} <span>vendor{{ 's' if data.count != 1 }} · per {{ data.unit }}</span></div>
+      </div>
+      <a class="btn-pale btn-sm-pw flex-none" href="{{ url_for('public.compare', city=city) }}"><i class="fa-solid fa-table-cells-large"></i> All</a>
+    </div>
+    {% if data.count %}
+    <div class="cmp-stats">
+      <div class="good"><small>Lowest</small><b>₱{{ data.low|peso }}</b></div>
+      <div><small>Average</small><b>₱{{ data.avg|peso }}</b></div>
+      <div><small>Highest</small><b>₱{{ data.high|peso }}</b></div>
+      <div class="srp"><small>DTI SRP</small><b>{{ ('₱' ~ (data.srp|peso)) if data.srp else '—' }}</b></div>
+    </div>
+    {% if data.count > 1 and data.savings > 0 %}
+    <div class="cmp-save"><i class="fa-solid fa-piggy-bank"></i><span>Buying from the cheapest vendor saves up to <b>₱{{ data.savings|peso }}</b> per {{ data.unit }}.</span></div>
+    {% endif %}
+    {% if data.above_srp %}
+    <div class="cmp-warn"><i class="fa-solid fa-triangle-exclamation"></i><span>{{ data.above_srp }} vendor{{ 's' if data.above_srp != 1 }} priced above the DTI SRP.</span></div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  {% if data.count %}
+  {% set scale_max = [data.high, data.srp or 0]|max %}
+  <h5 class="page-title sm">Vendors, cheapest first</h5>
+  <div class="pw-card white cmp-list">
+    {% if data.srp or data.avg %}
+    <div class="cmp-legend">
+      <span><i class="cmp-key avg"></i> Average ₱{{ data.avg|peso }}</span>
+      {% if data.srp %}<span><i class="cmp-key srp"></i> DTI SRP ₱{{ data.srp|peso }}</span>{% endif %}
+    </div>
+    {% endif %}
+    {% for r in data.vendors %}
+    <div class="cmp-row {{ 'is-me' if me and r.vendor_id == me }}">
+      <div class="cmp-rank {{ 'first' if r.cheapest }}">{{ r.rank }}</div>
+      <div class="cmp-main">
+        <div class="d-flex justify-content-between align-items-baseline gap-2">
+          <a class="cmp-vendor" href="{{ url_for('public.vendor_page', vendor_id=r.vendor_id) }}">{{ r.vendor }}{% if me and r.vendor_id == me %} <span class="cmp-you">You</span>{% endif %}</a>
+          <b class="cmp-price {{ 'up' if r.above_srp }}">₱{{ r.price|peso }}</b>
+        </div>
+        <div class="cmp-bar" role="img" aria-label="₱{{ r.price|peso }} per {{ data.unit }}">
+          <span class="{{ 'up' if r.above_srp else ('best' if r.cheapest else '') }}" style="width: {{ (100 * r.price / scale_max)|round(1) }}%"></span>
+          <i class="cmp-mark avg" style="left: {{ (100 * data.avg / scale_max)|round(1) }}%"></i>
+          {% if data.srp %}<i class="cmp-mark srp" style="left: {{ (100 * data.srp / scale_max)|round(1) }}%"></i>{% endif %}
+        </div>
+        <div class="cmp-meta">
+          <span><i class="fa-solid fa-location-dot"></i> {{ r.market }}</span>
+          {% if r.verified %}{{ verified() }}{% endif %}
+          {% if r.cheapest %}<span class="cmp-tag best"><i class="fa-solid fa-trophy"></i> Cheapest</span>{% endif %}
+          {% if r.above_srp %}<span class="cmp-tag up"><i class="fa-solid fa-arrow-up"></i> Above SRP</span>{% endif %}
+          {% if data.count > 1 and not r.cheapest %}
+            <span class="cmp-diff">{{ '%+.0f'|format(r.vs_avg) }}% vs avg</span>
+          {% endif %}
+          {% if r.updated %}<span class="cmp-when">{{ r.updated|timeago }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    {% if data.other_units %}
+    <div class="small text-muted mt-2"><i class="fa-solid fa-circle-info"></i> {{ data.other_units }} listing{{ 's' if data.other_units != 1 }} sold in a different unit {{ 'is' if data.other_units == 1 else 'are' }} not compared.</div>
+    {% endif %}
+  </div>
+  {% if can_notice and data.above_srp %}
+  <a class="pw-card action-card mt-2" href="{{ url_for('dti.monitor', city=city) }}#vendors">
+    <span class="action-icon dti-icon"><i class="fa-solid fa-gavel"></i></span>
+    <div><div class="action-title">Act on vendors above SRP</div><div class="action-sub">Issue notices from DTI Monitor</div></div>
+    <i class="fa-solid fa-chevron-right action-go"></i>
+  </a>
+  {% endif %}
+  {% else %}
+  <div class="pw-card white dti-empty"><i class="fa-solid fa-store-slash"></i> No vendor sells {{ data.product.product_name }}{% if city %} in {{ city }}{% endif %} yet.</div>
+  {% endif %}
+
+{% else %}
+  {# ---------------- overview: every commodity vendors sell ---------------- #}
+  <h5 class="page-title sm mt-2">Commodities sold by vendors</h5>
+  {% for r in rows %}
+  <a class="pw-card white cmp-ov" href="{{ url_for('public.compare', product_id=r.product.product_id, city=city) }}">
+    <div class="min-w-0 flex-fill">
+      <b>{{ r.product.product_name }}</b>
+      <small>{{ r.count }} vendor{{ 's' if r.count != 1 }} · cheapest at {{ r.cheapest }}</small>
+    </div>
+    <div class="text-end flex-none">
+      <div class="cmp-range">₱{{ r.low|peso }}{% if r.high > r.low %} – ₱{{ r.high|peso }}{% endif %}</div>
+      <small class="text-muted">per {{ r.unit }}{% if r.above_srp %} · <span class="text-danger">{{ r.above_srp }} above SRP</span>{% endif %}</small>
+    </div>
+    <i class="fa-solid fa-chevron-right cmp-go"></i>
+  </a>
+  {% else %}
+  <div class="pw-card white dti-empty"><i class="fa-solid fa-scale-balanced"></i> No vendor prices to compare yet{% if city %} in {{ city }}{% endif %}.</div>
+  {% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/combo.js') }}"></script>
+<script>
+(() => {
+  const select = document.getElementById('cmpProduct');
+  PWCombo.enhance(select, { icon: 'fa-scale-balanced' });
+  select.addEventListener('change', () => { if (select.value) document.getElementById('cmpForm').submit(); });
+})();
+</script>
+{% endblock %}
