@@ -120,6 +120,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="{{ url_for('static', filename='js/forms.js') }}"></script>
+{% if nav_current_user and nav_current_user.is_authenticated %}<script src="{{ url_for('static', filename='js/session.js') }}" data-status="{{ url_for('auth.session_status') }}"></script>{% endif %}
 {% if show_bell %}<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>

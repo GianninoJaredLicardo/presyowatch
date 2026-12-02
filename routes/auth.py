@@ -225,6 +225,14 @@ def _login(portal):
     return render_template(PORTALS[portal]["template"])
 
 
+@bp.route("/session/status")
+def session_status():
+    """Polled by static/js/session.js so a disabled account is signed out without waiting for a click.
+    (Disabled accounts never reach here: app._sign_out_inactive answers them first.)"""
+    from flask import jsonify
+    return jsonify(active=current_user.is_authenticated)
+
+
 @bp.route("/logout")
 @login_required
 def logout():

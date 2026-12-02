@@ -1495,3 +1495,25 @@ select.fl-input option:checked { background: var(--primary-soft); color: var(--p
 .cmp-pill.ghost:hover { color: #9a5c00; background: #ffefd2; box-shadow: inset 0 0 0 1px #f2a93b; }
 .cmp-pill.sm { padding: 5px 11px; font-size: .76rem; }
 @media (prefers-reduced-motion: reduce) { .cmp-cta, .cmp-cta-go, .cmp-pill, .cmp-cta-bars i { transition: none; } }
+
+/* ---- "Account disabled" pop-up (static/js/session.js) ---- */
+.acct-out {
+  position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 20px;
+  background: rgba(16, 24, 16, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: acctFade .2s ease both;
+}
+.acct-out-card {
+  width: min(360px, 100%); padding: 26px 22px 18px; border-radius: 22px; text-align: center; background: #fff;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .45); animation: acctPop .32s cubic-bezier(.21, 1.02, .73, 1) both;
+}
+.acct-out-icon {
+  display: inline-grid; place-items: center; width: 62px; height: 62px; margin-bottom: 12px; border-radius: 20px;
+  background: var(--red-soft); color: var(--red-dark); font-size: 1.6rem; box-shadow: 0 0 0 8px rgba(214, 69, 65, .08);
+}
+.acct-out-card h5 { margin: 0 0 6px; font-weight: 800; color: var(--title); }
+.acct-out-card p { margin: 0 0 16px; font-size: .9rem; color: var(--muted); line-height: 1.45; }
+.acct-out-timer { display: block; margin-top: 10px; font-size: .76rem; color: var(--muted); }
+body.acct-out-open { overflow: hidden; }
+@keyframes acctFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes acctPop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .acct-out, .acct-out-card { animation: none; } }

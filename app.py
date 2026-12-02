@@ -72,7 +72,14 @@ def create_app():
                       "dti_da": "auth.staff_login"}.get(current_user.role, "auth.login")
             logout_user()
             if reason:
-                flash(*reason)
+                flash(*reason)  # shown again on the login page
+            if request.accept_mimetypes.best == "application/json":
+                # Background check from static/js/session.js: let the open page show a pop-up first.
+                from flask import jsonify
+                msg = reason[0] if reason else "You have been signed out."
+                title = ("Account disabled" if "disabled" in msg else
+                         "Account suspended" if "suspended" in msg else "Signed out")
+                return jsonify(signed_out=True, title=title, message=msg, redirect=url_for(portal)), 401
             return redirect(url_for(portal))
 
     @login_manager.user_loader

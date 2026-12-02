@@ -100,7 +100,12 @@
 
   function load(showPopups) {
     return fetch(FEED, { headers: { Accept: "application/json" }, credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.status === 401) {  // account disabled meanwhile: let session.js explain and sign out
+          return r.json().then(function (d) { if (d.signed_out && window.PWSignedOut) window.PWSignedOut(d); return null; });
+        }
+        return r.ok ? r.json() : null;
+      })
       .then(function (data) {
         if (!data) return;
         items = data.items || [];
