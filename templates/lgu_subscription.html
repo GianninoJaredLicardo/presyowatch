@@ -2,6 +2,10 @@
 {% block title %}Subscription — PresyoWatch{% endblock %}
 {% block content %}
 <h4 class="page-title">Subscription</h4>
+{% if paymongo_enabled %}
+<div class="test-mode-bar"><i class="fa-solid fa-flask"></i>
+  <span><b>Test mode</b> — payments go through {{ gateway_label }}'s test environment. No real money is charged.</span></div>
+{% endif %}
 
 <div class="pw-card dark">
   <div class="d-flex justify-content-between"><small>Current Plan</small>
@@ -28,7 +32,7 @@
     </form>
     {% endfor %}
     {% if paymongo_enabled %}
-    <div class="small-note mt-2"><i class="fa-solid fa-lock"></i> You'll pay securely on PayMongo with card, GCash or Maya. The new plan starts once payment is confirmed.</div>
+    <div class="small-note mt-2"><i class="fa-solid fa-lock"></i> You'll complete a test payment on {{ gateway_label }} (GCash, Maya or card). No real money is charged. The new plan starts once payment is confirmed.</div>
     {% else %}
     <div class="small-note mt-2">Payments are simulated in this build — no real charge is made.</div>
     {% endif %}
@@ -79,7 +83,7 @@
   </div>
   {% if paymongo_enabled %}
   <div class="small text-muted"><i class="fa-solid fa-shield-halved"></i> Shows how you last paid. You choose card, GCash or Maya
-    on PayMongo's secure checkout each time — card details are never stored by PresyoWatch.</div>
+    on {{ gateway_label }}'s secure payment page each time — card details are never stored by PresyoWatch.</div>
   {% else %}
   <form method="POST" action="{{ url_for('lgu.update_payment') }}">
     <div class="chips">

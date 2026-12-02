@@ -427,7 +427,7 @@ def _claim_pending(transaction, ref, updates):
 
 
 class Payment(Model):
-    """One PayMongo checkout for a subscription renewal or plan change."""
+    """One online checkout (Xendit or PayMongo) for a subscription renewal or plan change."""
     collection = "payments"
     id_field = "payment_id"
     defaults = {
@@ -435,7 +435,8 @@ class Payment(Model):
         "purpose": "renew",           # renew | plan
         "plan": None,
         "amount": None,
-        "checkout_id": None,
+        "checkout_id": None,            # Xendit invoice id or PayMongo checkout session id
+        "provider": "paymongo",         # xendit | paymongo
         "status": "pending",          # pending | paid
         "method": None,
         "method_label": None,

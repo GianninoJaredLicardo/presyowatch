@@ -16,7 +16,7 @@ from models import (
     Payment, Subscription, User,
 )
 from utils.helpers import get_settings, latest_srp_by_product, log_action, refresh_rules_for_product, role_required, save_settings
-from utils import file_store, paymongo
+from utils import file_store, payment_gateway as gateway
 from utils.notifications import notify, notify_role
 from utils.qr_generator import generate_qr_bytes, is_local_network_url, market_price_search_url, public_base_url
 from utils.report_generator import build_csv_report, build_pdf_report, build_xlsx_report
@@ -478,18 +478,18 @@ def _apply_subscription(user, purpose, plan_key, paid_with=None):
     sub.save()
     user.subscription_status = "active"
     user.save()
-    via = f" via {paid_with['label']}" if paid_with else ""
+    via = f" via {paid_with['label']} (test)" if paid_with else ""
     BillingRecord(user_id=user.user_id, description=f"{plan['name']} Plan — {now:%b %Y}{via}",
                   amount=plan["price"]).save()
     log_action(user, "subscription_renewed" if purpose == "renew" else "plan_changed", plan["name"] + via)
 
 
 def finalize_payment(payment):
-    """Asks PayMongo whether this checkout was paid and, if so, applies it exactly once.
+    """Asks the payment provider whether this checkout was paid and, if so, applies it exactly once.
     True when paid (now or earlier), False while still unpaid."""
     if payment.status == "paid":
         return True
-    details = paymongo.fetch_paid_details(payment.checkout_id)
+    details = gateway.module(payment.provider).fetch_paid_details(payment.checkout_id)
     if not details:
         return False
     if payment.claim(method=details["method"], method_label=details["label"], last4=details["last4"],
@@ -500,10 +500,12 @@ def finalize_payment(payment):
 
 def _start_checkout(purpose, plan_key):
     plan = PLANS[plan_key]
-    payment = Payment(user_id=current_user.user_id, purpose=purpose, plan=plan_key, amount=plan["price"]).save()
+    provider = gateway.active()
+    payment = Payment(user_id=current_user.user_id, purpose=purpose, plan=plan_key, amount=plan["price"],
+                      provider=provider).save()
     action = "Renewal" if purpose == "renew" else "Plan change"
     try:
-        checkout_id, checkout_url = paymongo.create_checkout(
+        checkout_id, checkout_url = gateway.module(provider).create_checkout(
             amount_php=plan["price"],
             item_name=f"PresyoWatch {plan['name']} Plan",
             description=f"{action}: {plan['name']} plan, {plan['days']} days of LGU price monitoring",
@@ -513,7 +515,7 @@ def _start_checkout(purpose, plan_key):
             email=current_user.email, name=current_user.full_name,
             metadata={"payment_id": payment.payment_id, "user_id": current_user.user_id},
         )
-    except paymongo.PayMongoError as e:
+    except gateway.ERRORS as e:
         payment.delete()
         flash(f"Couldn't start the payment. {e}", "danger")
         return redirect(url_for("lgu.subscription"))
@@ -526,14 +528,14 @@ def _start_checkout(purpose, plan_key):
 @lgu_admin_only
 def subscription():
     now = datetime.utcnow()
-    if paymongo.enabled():
-        # Pick up payments finished after the user left PayMongo's page (e.g. a slow GCash confirmation).
+    if gateway.active():
+        # Pick up payments finished after the user left the payment page (e.g. a slow GCash confirmation).
         for p in Payment.find(user_id=current_user.user_id, status="pending"):
             if p.checkout_id and p.created_at >= now - timedelta(days=1):
                 try:
                     if finalize_payment(p):
                         flash(f"Payment received — your {PLANS[p.plan]['name']} plan is active.", "success")
-                except paymongo.PayMongoError:
+                except gateway.ERRORS:
                     pass
     sub = _subscription()
     plan = PLANS[sub.plan]
@@ -555,7 +557,7 @@ def subscription():
     history = sorted(BillingRecord.find(user_id=current_user.user_id), key=lambda b: b.created_at, reverse=True)[:6]
     return render_template(
         "lgu_subscription.html", sub=sub, plan=plan, plans=PLANS, days_left=max(0, (sub.renews_at - now).days),
-        elapsed_pct=elapsed_pct, usage=usage, history=history, paymongo_enabled=paymongo.enabled(),
+        elapsed_pct=elapsed_pct, usage=usage, history=history, paymongo_enabled=bool(gateway.active()), gateway_label=gateway.label(gateway.active()),
     )
 
 
@@ -563,7 +565,7 @@ def subscription():
 @lgu_admin_only
 def renew_subscription():
     sub = _subscription()
-    if paymongo.enabled():
+    if gateway.active():
         return _start_checkout("renew", sub.plan)
     _apply_subscription(current_user, "renew", sub.plan)
     flash(f"{PLANS[sub.plan]['name']} plan renewed (simulated payment).", "success")
@@ -576,7 +578,7 @@ def change_plan():
     key = request.form.get("plan")
     if key not in PLANS:
         abort(400)
-    if paymongo.enabled():
+    if gateway.active():
         return _start_checkout("plan", key)
     _apply_subscription(current_user, "plan", key)
     flash(f"Switched to the {PLANS[key]['name']} plan (simulated payment).", "success")
@@ -592,7 +594,7 @@ def payment_return(payment_id):
     plan = PLANS[payment.plan]
     try:
         paid = finalize_payment(payment)
-    except paymongo.PayMongoError as e:
+    except gateway.ERRORS as e:
         flash(f"We couldn't confirm your payment yet. {e} If you were charged, it will be applied automatically.",
               "warning")
         return redirect(url_for("lgu.subscription"))
@@ -600,7 +602,7 @@ def payment_return(payment_id):
         what = "renewed" if payment.purpose == "renew" else "activated"
         flash(f"Payment received — thank you! Your {plan['name']} plan has been {what}.", "success")
     else:
-        flash("Your payment hasn't been confirmed by PayMongo yet. If you completed it, refresh this page "
+        flash(f"Your payment hasn't been confirmed by {gateway.label(payment.provider)} yet. If you completed it, refresh this page "
               "in a minute; it will be applied automatically.", "info")
     return redirect(url_for("lgu.subscription"))
 
@@ -615,8 +617,8 @@ def payment_cancelled(payment_id):
 @bp.route("/subscription/payment", methods=["POST"])
 @lgu_admin_only
 def update_payment():
-    if paymongo.enabled():
-        abort(404)  # the method is chosen on PayMongo's checkout instead
+    if gateway.active():
+        abort(404)  # the method is chosen on the provider's payment page instead
     kind = request.form.get("payment_type")
     labels = {"card": "Card", "gcash": "GCash", "maya": "Maya", "bank": "Bank Transfer"}
     if kind not in labels:

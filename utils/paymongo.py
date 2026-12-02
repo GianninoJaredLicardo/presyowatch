@@ -27,7 +27,12 @@ class PayMongoError(Exception):
 
 
 def enabled():
-    return bool(current_app.config.get("PAYMONGO_SECRET_KEY"))
+    """Testing only: just PayMongo test keys (sk_test_...) turn this on; live keys are ignored."""
+    key = current_app.config.get("PAYMONGO_SECRET_KEY") or ""
+    if key and not key.startswith("sk_test_"):
+        current_app.logger.warning("PAYMONGO_SECRET_KEY is not a test key (sk_test_...); online payments stay off.")
+        return False
+    return bool(key)
 
 
 def _request(method, path, **kwargs):

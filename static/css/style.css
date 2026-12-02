@@ -1546,3 +1546,11 @@ body.acct-out-open { overflow: hidden; }
 .srp-table tr.is-new td { background: #fff8e1; }
 .srp-new-tag { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #9a6a00; }
 .srp-src { max-width: 140px; margin-left: auto; font-size: .68rem; }
+
+/* ---- payments test-mode banner (LGU subscription) ---- */
+.test-mode-bar {
+  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px;
+  background: repeating-linear-gradient(135deg, #fff6e0 0 12px, #fff1d1 12px 24px); border: 1px solid #f3d38c;
+  color: #7a5200; font-size: .84rem;
+}
+.test-mode-bar i { margin-top: 2px; }

@@ -36,6 +36,13 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_HTTPONLY = True
 
+    # Xendit payments for LGU subscriptions (https://dashboard.xendit.co → Settings → API keys).
+    # TESTING ONLY: only xnd_development_... keys are accepted, so no real money is ever charged.
+    # Takes priority over PayMongo when both are set.
+    XENDIT_SECRET_KEY = os.environ.get("XENDIT_SECRET_KEY", "").strip()
+    XENDIT_CALLBACK_TOKEN = os.environ.get("XENDIT_CALLBACK_TOKEN", "").strip()
+    XENDIT_METHODS = os.environ.get("XENDIT_METHODS", "")  # e.g. "GCASH,PAYMAYA,CREDIT_CARD"; empty = all enabled
+
     # PayMongo payments for LGU subscriptions (https://dashboard.paymongo.com/developers).
     # Without a secret key, payments are simulated. Use sk_test_... keys while testing.
     PAYMONGO_SECRET_KEY = os.environ.get("PAYMONGO_SECRET_KEY", "").strip()
