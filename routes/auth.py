@@ -61,7 +61,15 @@ def _register(role):
     markets = sorted(Market.all(), key=lambda m: m.market_name)
 
     if request.method == "POST":
-        names, name_error = read_name_fields()
+        if role == "lgu":
+            # LGU / DTI sign-ups are office accounts: named after the office, no personal details.
+            office = _clean("org_name")
+            names = {"full_name": office, "first_name": None, "middle_name": None, "last_name": None}
+            name_error = None
+            if not office or not _clean("division") or not _clean("contact_number"):
+                name_error = "Please fill in your organization, division and office contact number."
+        else:
+            names, name_error = read_name_fields()
         email = _clean("email").lower()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
@@ -279,7 +287,13 @@ def edit_account():
     markets = sorted(Market.all(), key=lambda m: m.market_name)
     
     if request.method == "POST":
-        names, name_error = read_name_fields()
+        if current_user.role in ("lgu_staff", "dti_da"):
+            # Office account: the account name is the office's name.
+            office = _clean("org_name")
+            names = {"full_name": office} if office else {}
+            name_error = None if office else "Please enter your organization."
+        else:
+            names, name_error = read_name_fields()
         email = _clean("email").lower()
         if name_error or not email:
             flash(name_error or "Email is required.", "danger")
@@ -315,7 +329,8 @@ def edit_account():
         if current_user.role in ("lgu_staff", "dti_da"):
             current_user.org_name = _clean("org_name") or None
             current_user.division = _clean("division") or None
-            current_user.contact_person = _clean("contact_person") or None
+            if "contact_person" in request.form:  # no longer on the form; keep what was saved
+                current_user.contact_person = _clean("contact_person") or None
             
         current_user.save()
         log_action(current_user, "edit_profile")

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import brand, fl, fl_select, name_fields %}
+{% from "_ui.html" import brand, fl, fl_select %}
 {% set hide_nav = true %}
 {% block title %}LGU / DTI Registration — PresyoWatch{% endblock %}
 {% block content %}
@@ -13,15 +13,13 @@
 <form method="POST" class="pw-card white auth-card" data-modern-form>
   {{ brand(56) }}
 
-  <div class="form-section mt-3"><i class="fa-solid fa-user"></i> Personal information</div>
-  {{ name_fields() }}
-  {{ fl('contact_number', 'Contact number', 'phone', type='tel', autocomplete='tel', attrs='inputmode="tel" maxlength="20"') }}
-
-  <div class="form-section"><i class="fa-solid fa-landmark"></i> Office</div>
+  <div class="form-section mt-3"><i class="fa-solid fa-landmark"></i> Office</div>
   {{ fl_select('agency', 'Agency', 'building-columns', [('lgu', 'Local Government Unit (LGU)'), ('dti_da', 'DTI / DA')], required=true, selected='lgu') }}
   {{ fl('org_name', 'Organization (e.g. Municipality of Cebu City)', 'building', required=true, attrs='maxlength="150"') }}
   {{ fl('division', 'Division (e.g. Price Monitoring Division)', 'sitemap', required=true, attrs='maxlength="150"') }}
   {{ fl_select('city', 'City', 'city', city_options, required=true) }}
+  {{ fl('contact_number', 'Office contact number', 'phone', type='tel', required=true, autocomplete='tel',
+        attrs='inputmode="tel" maxlength="20"') }}
 
   <div class="form-section"><i class="fa-solid fa-lock"></i> Account</div>
   {{ fl('email', 'Work email', 'envelope', type='email', required=true, autocomplete='email') }}

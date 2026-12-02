@@ -19,13 +19,14 @@
     {% else %}{{ ((u.business_name if is_vendor and u.business_name else u.first_name or u.full_name or '?')[:1])|upper }}{% endif %}
   </div>
   <div class="ep-who">
-    <b>{{ u.business_name if is_vendor and u.business_name else u.full_name }}</b>
+    <b>{{ u.business_name if is_vendor and u.business_name else (u.org_name if is_staff and u.org_name else u.full_name) }}</b>
     <small>{{ u.email }}</small>
     <span class="ep-role"><i class="fa-solid fa-{{ 'store' if is_vendor else ('building-columns' if is_staff else 'user') }}"></i> {{ role_label }}</span>
   </div>
 </div>
 
 <form method="POST" class="pw-card white ep-card" data-modern-form>
+  {% if not is_staff %}
   <div class="form-section"><i class="fa-solid fa-user"></i> {{ 'Owner' if is_vendor else 'Personal' }} information</div>
   {{ name_fields(u, owner=is_vendor) }}
 
@@ -33,6 +34,7 @@
   {{ fl('email', 'Email address', 'envelope', type='email', required=true, value=u.email, autocomplete='email') }}
   {{ fl('contact_number', 'Contact number', 'phone', type='tel', value=u.contact_number, autocomplete='tel',
         attrs='inputmode="tel" maxlength="20"') }}
+  {% endif %}
 
   {% if is_vendor %}
     <div class="form-section"><i class="fa-solid fa-store"></i> Store information</div>
@@ -42,12 +44,14 @@
     {{ fl('business_address', 'Stall no. / address', 'map-pin', value=u.business_address, attrs='maxlength="150"') }}
   {% else %}
     {% if is_staff %}
-      <div class="form-section"><i class="fa-solid fa-building-columns"></i> Organization</div>
-      {{ fl('org_name', 'Organization', 'building-columns', value=u.org_name, attrs='maxlength="120"') }}
-      <div class="fl-row">
-        {{ fl('division', 'Division', 'sitemap', value=u.division, attrs='maxlength="80"') }}
-        {{ fl('contact_person', 'Position / title', 'id-badge', value=u.contact_person, attrs='maxlength="80"') }}
-      </div>
+      <div class="form-section"><i class="fa-solid fa-landmark"></i> Office</div>
+      {{ fl('org_name', 'Organization', 'building-columns', required=true, value=u.org_name or u.full_name, attrs='maxlength="150"') }}
+      {{ fl('division', 'Division', 'sitemap', value=u.division, attrs='maxlength="150"') }}
+      {{ fl('contact_number', 'Office contact number', 'phone', type='tel', value=u.contact_number, autocomplete='tel',
+            attrs='inputmode="tel" maxlength="20"') }}
+
+      <div class="form-section"><i class="fa-solid fa-lock"></i> Account</div>
+      {{ fl('email', 'Work email', 'envelope', type='email', required=true, value=u.email, autocomplete='email') }}
     {% endif %}
     <div class="form-section"><i class="fa-solid fa-location-dot"></i> Location</div>
     <div class="ep-label">City</div>
