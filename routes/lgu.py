@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 
 from flask import (
-    Blueprint, render_template, redirect, url_for, flash, request, send_file, abort, current_app
+    Blueprint, Response, render_template, redirect, url_for, flash, request, send_file, abort, current_app
 )
 from flask_login import current_user
 
@@ -15,7 +15,7 @@ from models import (
     Alert, AuditLog, BillingRecord, DtiSrp, Listing, Market, PriceReport, Product, ReportExport,
     Payment, Subscription, User,
 )
-from utils.helpers import get_settings, log_action, refresh_rules_for_product, role_required, save_settings
+from utils.helpers import get_settings, latest_srp_by_product, log_action, refresh_rules_for_product, role_required, save_settings
 from utils import file_store, paymongo
 from utils.notifications import notify, notify_role
 from utils.qr_generator import generate_qr_bytes, is_local_network_url, market_price_search_url, public_base_url
@@ -254,43 +254,85 @@ def stats():
     )
 
 
-# ---- DTI SRP MANAGEMENT (Module 2) ------------------------------------------
+# ---- SRP baselines (Module 2) --------------------------------------------------
+# LGU staff keep the SRP baseline up to date: one price at a time, or a whole Excel/CSV price list.
 @bp.route("/srp-management", methods=["GET", "POST"])
 @lgu_only
 def srp_management():
-    # SRPs are issued by DTI (DTI portal → SRP). LGU staff see them here read-only.
-    if request.method == "POST" and current_user.role != "admin":
-        abort(403)
     if request.method == "POST":
         product_id = request.form.get("product_id", type=int)
         srp_price = request.form.get("srp_price", type=float)
-        
-        if product_id and srp_price and srp_price > 0:
-            DtiSrp(
-                product_id=product_id,
-                srp_price=srp_price,
-                bulletin_date=date.today(),
-                source="Manual DTI Update"
-            ).save()
-            
-            product = Product.get(product_id)
-            log_action(current_user, "srp_updated", f"Updated SRP for {product.product_name if product else 'Unknown'} to ₱{srp_price}")
-            flash("SRP updated successfully and logged.", "success")
-        else:
-            flash("Please provide a valid product and SRP price.", "danger")
-            
+        product = Product.get(product_id) if product_id else None
+        if product and srp_price and srp_price > 0:
+            DtiSrp(product_id=product_id, srp_price=round(srp_price, 2), bulletin_date=date.today(),
+                   source=f"Updated by {current_user.org_name or current_user.full_name}").save()
+            log_action(current_user, "srp_updated", f"Updated SRP for {product.product_name} to ₱{srp_price:,.2f}")
+            flash(f"SRP for {product.product_name} updated to ₱{srp_price:,.2f}.", "success")
+            return redirect(url_for("lgu.srp_management", hl=product_id))
+        flash("Please choose a commodity and enter a valid SRP price.", "danger")
         return redirect(url_for("lgu.srp_management"))
 
-    products = sorted(Product.all(), key=lambda p: p.product_name)
-    
-    latest_srps = {}
-    for srp in DtiSrp.all():
-        current = latest_srps.get(srp.product_id)
-        if current is None or (srp.bulletin_date, srp.srp_id) > (current.bulletin_date, current.srp_id):
-            latest_srps[srp.product_id] = srp
+    products = sorted(Product.all(), key=lambda p: p.product_name.lower())
+    latest_srps = latest_srp_by_product()
+    logs = sorted([l for l in AuditLog.all() if l.action in ("srp_updated", "srp_imported")],
+                  key=lambda l: l.created_at, reverse=True)[:10]
+    highlight = {int(x) for x in (request.args.get("hl") or "").split(",") if x.isdigit()}
+    return render_template("lgu_srp_management.html", products=products, latest_srps=latest_srps, logs=logs,
+                           highlight=highlight, with_srp=sum(1 for p in products if p.product_id in latest_srps))
 
-    logs = sorted([l for l in AuditLog.all() if l.action == "srp_updated"], key=lambda l: l.created_at, reverse=True)[:10]
-    return render_template("lgu_srp_management.html", products=products, latest_srps=latest_srps, logs=logs)
+
+@bp.route("/srp-management/import", methods=["POST"])
+@lgu_only
+def import_srp():
+    from utils.srp_import import apply_srp_file
+    file = request.files.get("srp_file")
+    if not file or not file.filename:
+        flash("Please choose an Excel or CSV file.", "danger")
+        return redirect(url_for("lgu.srp_management"))
+    if not file.filename.lower().endswith((".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".xls")):
+        flash(f"\"{file.filename}\" isn't supported. Please upload an Excel (.xlsx) or CSV file.", "danger")
+        return redirect(url_for("lgu.srp_management"))
+    who = current_user.org_name or current_user.full_name
+    try:
+        result = apply_srp_file(file.stream.read(), file.filename, f"{who} price list ({file.filename})"[:120])
+    except ValueError as e:
+        flash(f"Couldn't import \"{file.filename}\". {e}", "danger")
+        return redirect(url_for("lgu.srp_management"))
+    except Exception:
+        current_app.logger.exception("SRP import failed")
+        flash(f"Couldn't read \"{file.filename}\". Please check the file and try again.", "danger")
+        return redirect(url_for("lgu.srp_management"))
+
+    n, new, same = len(result["updated"]), len(result["added"]), result["unchanged"]
+    log_action(current_user, "srp_imported",
+               f"{file.filename}: {n} SRP{'s' if n != 1 else ''} updated, {new} new commodit{'ies' if new != 1 else 'y'}, {same} unchanged")
+    if n:
+        flash(f"{n} SRP{'s' if n != 1 else ''} updated from \"{file.filename}\""
+              + (f", including {new} new commodit{'ies' if new != 1 else 'y'}" if new else "")
+              + (f". {same} already matched." if same else "."), "success")
+    else:
+        flash(f"No changes: every price in \"{file.filename}\" already matches the SRP baseline.", "info")
+    problems = result["ambiguous"] + result["skipped"]
+    if problems:
+        shown = "; ".join(problems[:3]) + (f"; and {len(problems) - 3} more" if len(problems) > 3 else "")
+        flash(f"{len(problems)} row{'s were' if len(problems) != 1 else ' was'} not used: {shown}.", "warning")
+    return redirect(url_for("lgu.srp_management", hl=",".join(str(u["id"]) for u in result["updated"][:200]) or None))
+
+
+@bp.route("/srp-management/template.csv")
+@lgu_only
+def srp_template():
+    """Current SRP baseline as a CSV: edit the prices in Excel and upload it back."""
+    import csv as _csv
+    latest = latest_srp_by_product()
+    out = io.StringIO()
+    w = _csv.writer(out)
+    w.writerow(["Commodity", "Category", "Unit", "SRP"])
+    for p in sorted(Product.all(), key=lambda p: ((p.category or "").lower(), p.product_name.lower())):
+        s = latest.get(p.product_id)
+        w.writerow([p.product_name, p.category or "", p.unit or "", f"{float(s.srp_price):.2f}" if s else ""])
+    return Response("﻿" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=presyowatch-srp-baseline-{date.today():%Y-%m-%d}.csv"})
 
 
 # ---- flagged vendors --------------------------------------------------------

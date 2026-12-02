@@ -1,104 +1,153 @@
 {% extends "base.html" %}
-{% block title %}DTI SRP Management — PresyoWatch{% endblock %}
+{% block title %}SRP Baselines — PresyoWatch{% endblock %}
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mt-3 mb-3">
-  <h4 class="page-title mb-0"><i class="fa-solid fa-tags"></i> DTI Suggested Retail Prices</h4>
+<div class="d-flex justify-content-between align-items-center mt-3 mb-1 gap-2">
+  <h4 class="page-title mb-0"><i class="fa-solid fa-tags"></i> SRP Baselines</h4>
   <a href="{{ url_for('lgu.dashboard') }}" class="btn-pw-outline btn-sm-pw">Back to Dashboard</a>
 </div>
+<p class="small text-muted mb-3">The suggested retail prices PresyoWatch uses to flag overpricing and show shoppers the fair price.</p>
 
-{% if current_user.role != 'admin' %}
-<div class="pw-card tint mb-3 d-flex gap-3 align-items-center">
-  <i class="fa-solid fa-circle-info" style="color:var(--blue);font-size:1.3rem"></i>
-  <div class="small">Suggested Retail Prices are issued by <b>DTI</b>. This page shows the current SRPs used to flag
-    overpriced listings in your markets. Contact your DTI provincial office about SRP changes.</div>
-</div>
-{% else %}
-<!-- Fake Crawler Button to satisfy the "Web Crawling" module -->
-<div class="pw-card tint mb-3 d-flex justify-content-between align-items-center">
-  <div>
-    <b class="d-block text-dark">Automated SRP Web Crawling</b>
-    <small class="text-muted">Run the crawler to fetch the latest SRP bulletins from DTI.</small>
-  </div>
-  <button class="btn-pw btn-sm-pw" onclick="alert('Simulated Web Crawler: Successfully fetched 0 new SRPs from DTI website.')">
-    <i class="fa-solid fa-robot"></i> Run Crawler
-  </button>
-</div>
-
-{% endif %}
-<div class="row g-3">
-  {% if current_user.role == 'admin' %}
-  <!-- Left Side: Form to Add SRP -->
-  <div class="col-md-5">
-    <div class="pw-card">
-      <h6 class="mb-3">Set New SRP Baseline</h6>
-      <form method="POST">
-        <div class="field">
-          <label class="form-label">Select Commodity</label>
-          <select class="input-pw" name="product_id" required>
-            <option value="">— Choose commodity —</option>
-            {% for p in products %}
-              <option value="{{ p.product_id }}">{{ p.product_name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label class="form-label">Standard Price (₱)</label>
-          <input class="input-pw" type="number" step="0.01" min="1" name="srp_price" placeholder="e.g. 50.00" required>
-        </div>
-        <button class="btn-pw btn-block" type="submit">Update SRP</button>
-      </form>
+<!-- Upload a price list -->
+<form method="POST" action="{{ url_for('lgu.import_srp') }}" enctype="multipart/form-data" class="pw-card white srp-upload" id="srpUpload">
+  <div class="d-flex align-items-start gap-3">
+    <span class="srp-upload-icon"><i class="fa-solid fa-file-excel"></i></span>
+    <div class="flex-fill min-w-0">
+      <b class="d-block">Update prices from Excel or CSV</b>
+      <small class="text-muted">Upload a price list with a <b>commodity</b> column and a <b>price / SRP</b> column.
+        Changed prices update the baseline right away; new commodities are added.</small>
     </div>
   </div>
+  <label class="srp-drop" for="srpFile" id="srpDrop">
+    <i class="fa-solid fa-cloud-arrow-up"></i>
+    <span id="srpDropText"><b>Choose a file</b> or drag it here</span>
+    <small>.xlsx or .csv</small>
+    <input type="file" id="srpFile" name="srp_file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
+  </label>
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <a class="small fw-semibold" href="{{ url_for('lgu.srp_template') }}"><i class="fa-solid fa-download"></i> Download current prices (CSV) to edit</a>
+    <button class="btn-pw btn-sm-pw" type="submit" id="srpUploadBtn" disabled><i class="fa-solid fa-arrows-rotate"></i> Upload &amp; sync</button>
+  </div>
+</form>
 
-  {% endif %}
-  <!-- Right Side: Current SRP List and Logs -->
-  <div class="{{ 'col-md-7' if current_user.role == 'admin' else 'col-12' }}">
-    <div class="pw-card mb-3">
-      <h6 class="mb-3">Current SRP Baselines</h6>
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>Commodity</th>
-            <th class="text-end">SRP Price</th>
-            <th class="text-end">Last Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for p in products %}
-          <tr>
-            <td>{{ p.product_name }}</td>
-            <td class="text-end fw-bold text-success">
-              {% if latest_srps.get(p.product_id) %}
-                ₱{{ "%.2f"|format(latest_srps[p.product_id].srp_price) }}
-              {% else %}
-                <span class="text-muted">—</span>
-              {% endif %}
-            </td>
-            <td class="text-end small text-muted">
-              {% if latest_srps.get(p.product_id) %}
-                {{ latest_srps[p.product_id].bulletin_date }}
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="pw-card">
-      <h6 class="mb-3"><i class="fa-solid fa-clock-rotate-left"></i> Update Logging History</h6>
-      <ul class="list-unstyled mb-0">
-        {% for log in logs %}
-          <li class="mb-2 pb-2 border-bottom">
-            <div class="small fw-semibold">{{ log.detail }}</div>
-            <div class="small text-muted">{{ log.created_at.strftime('%b %d, %Y - %I:%M %p') }} by {{ log.user_name }}</div>
-          </li>
-        {% else %}
-          <li class="text-muted small">No SRP updates logged yet.</li>
+<!-- One price -->
+<details class="pw-card white srp-one">
+  <summary><i class="fa-solid fa-pen"></i> Update a single price</summary>
+  <form method="POST" class="row g-2 mt-2" id="srpOneForm">
+    <div class="col-12">
+      <select class="input-pw" id="srpProduct" name="product_id">
+        <option value="">Search a commodity</option>
+        {% for p in products %}
+        <option value="{{ p.product_id }}" data-sub="{{ ('₱' ~ ('%.2f'|format(latest_srps[p.product_id].srp_price|float))) if latest_srps.get(p.product_id) else 'no SRP yet' }}">{{ p.product_name }}</option>
         {% endfor %}
-      </ul>
+      </select>
     </div>
+    <div class="col-7"><input class="input-pw" type="number" step="0.01" min="0.01" name="srp_price" placeholder="New SRP (₱)" required></div>
+    <div class="col-5"><button class="btn-pw btn-block" type="submit">Save</button></div>
+  </form>
+</details>
+
+<!-- Baseline table -->
+<div class="pw-card white srp-table-card mt-3">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+    <h6 class="mb-0">Current SRP Baselines</h6>
+    <small class="text-muted"><span id="srpCount">{{ with_srp }}</span> of {{ products|length }} with an SRP</small>
+  </div>
+  <div class="srp-search">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <input type="search" id="srpSearch" class="input-pw" placeholder="Search commodity or category…" autocomplete="off" aria-label="Search SRP baselines">
+  </div>
+  <div class="srp-filter" role="radiogroup" aria-label="Show">
+    <label><input type="radio" name="srpShow" value="all" checked><span>All</span></label>
+    <label><input type="radio" name="srpShow" value="set"><span>With SRP</span></label>
+    <label><input type="radio" name="srpShow" value="none"><span>No SRP yet</span></label>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm srp-table mb-0">
+      <thead><tr><th>Commodity</th><th class="text-end">SRP</th><th class="text-end">Updated</th></tr></thead>
+      <tbody id="srpRows">
+        {% for p in products %}
+        {% set s = latest_srps.get(p.product_id) %}
+        <tr data-q="{{ (p.product_name ~ ' ' ~ (p.category or ''))|lower }}" data-set="{{ 1 if s else 0 }}"
+            class="{{ 'is-new' if p.product_id in highlight }}">
+          <td><span class="fw-semibold">{{ p.product_name }}</span>
+            <small class="d-block text-muted">{{ p.category or 'Other' }} · per {{ p.unit or 'unit' }}</small></td>
+          <td class="text-end fw-bold text-success text-nowrap">{% if s %}₱{{ "%.2f"|format(s.srp_price|float) }}{% else %}<span class="text-muted fw-normal">—</span>{% endif %}
+            {% if p.product_id in highlight %}<small class="d-block srp-new-tag">Updated</small>{% endif %}</td>
+          <td class="text-end small text-muted text-nowrap">{% if s %}{{ s.bulletin_date.strftime('%b %d, %Y') if s.bulletin_date else '' }}
+            <small class="d-block text-truncate srp-src" title="{{ s.source or '' }}">{{ s.source or '' }}</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="dti-empty" id="srpNone" hidden><i class="fa-solid fa-magnifying-glass"></i> No commodity matches “<span id="srpQ"></span>”.</div>
   </div>
 </div>
+
+<div class="pw-card white mt-3">
+  <h6 class="mb-3"><i class="fa-solid fa-clock-rotate-left"></i> Update history</h6>
+  <ul class="list-unstyled mb-0">
+    {% for log in logs %}
+      <li class="mb-2 pb-2 border-bottom">
+        <div class="small fw-semibold">{% if log.action == 'srp_imported' %}<i class="fa-solid fa-file-excel text-success"></i> {% endif %}{{ log.detail }}</div>
+        <div class="small text-muted">{{ log.created_at|localtime('%b %d, %Y - %I:%M %p') }} by {{ log.user_name }}</div>
+      </li>
+    {% else %}
+      <li class="text-muted small">No SRP updates yet.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/combo.js') }}"></script>
+<script>
+(() => {
+  // Upload: show the chosen file, allow drag & drop
+  const file = document.getElementById('srpFile'), drop = document.getElementById('srpDrop');
+  const text = document.getElementById('srpDropText'), btn = document.getElementById('srpUploadBtn');
+  const chosen = () => {
+    const f = file.files[0];
+    btn.disabled = !f;
+    drop.classList.toggle('has-file', !!f);
+    text.innerHTML = f ? '<i class="fa-solid fa-file-circle-check"></i> <b></b>' : '<b>Choose a file</b> or drag it here';
+    if (f) text.querySelector('b').textContent = f.name;
+  };
+  file.addEventListener('change', chosen);
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
+  drop.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; chosen(); } });
+  document.getElementById('srpUpload').addEventListener('submit', () => {
+    btn.disabled = true; btn.innerHTML = '<span class="notif-spin"></span> Syncing…';
+  });
+
+  // Single price: searchable commodity picker
+  const one = document.getElementById('srpProduct');
+  const box = PWCombo.enhance(one, { icon: 'fa-basket-shopping' });
+  document.getElementById('srpOneForm').addEventListener('submit', (e) => {
+    if (!one.value) { e.preventDefault(); box.showAlert('Please choose a commodity.'); }
+  });
+
+  // Search + filter the baseline table
+  const q = document.getElementById('srpSearch'), rows = [...document.querySelectorAll('#srpRows tr')];
+  const none = document.getElementById('srpNone'), qOut = document.getElementById('srpQ');
+  function apply() {
+    const term = q.value.trim().toLowerCase();
+    const show = document.querySelector('input[name="srpShow"]:checked').value;
+    let n = 0;
+    rows.forEach((r) => {
+      const ok = (!term || r.dataset.q.includes(term))
+        && (show === 'all' || (show === 'set') === (r.dataset.set === '1'));
+      r.hidden = !ok;
+      if (ok) n += 1;
+    });
+    none.hidden = n > 0;
+    qOut.textContent = q.value.trim() || '(filter)';
+  }
+  q.addEventListener('input', apply);
+  document.querySelectorAll('input[name="srpShow"]').forEach((r) => r.addEventListener('change', apply));
+  const first = document.querySelector('#srpRows tr.is-new');
+  if (first) first.scrollIntoView({ block: 'center' });
+})();
+</script>
 {% endblock %}
