@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_vendor_picker.html" import vendor_picker, vendor_picker_assets %}
-{% from "_ui.html" import stat %}
+{% from "_ui.html" import stat, compare_cta %}
 {% block title %}Dashboard — PresyoWatch{% endblock %}
 {% block content %}
 
@@ -59,14 +59,7 @@
   <i class="fa-solid fa-chevron-right action-go"></i>
 </a>
 
-<a href="{{ url_for('public.compare') }}" class="pw-card action-card mt-3">
-  <span class="action-icon"><i class="fa-solid fa-scale-balanced"></i></span>
-  <div>
-    <div class="action-title">Compare vendor prices</div>
-    <div class="action-sub">Find the cheapest stall for each commodity</div>
-  </div>
-  <i class="fa-solid fa-chevron-right action-go"></i>
-</a>
+{{ compare_cta('Find the cheapest stall for each commodity', '') }}
 
 <!-- Today's Market Prices -->
 <h5 class="page-title sm">Today's Market Prices</h5>

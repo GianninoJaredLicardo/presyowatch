@@ -28,9 +28,9 @@
 <!-- Compare Prices Button -->
 {% if results|length > 1 %}
 <div class="d-flex justify-content-end gap-2 mb-3">
-  <a class="btn-pw-outline btn-sm-pw" href="{{ url_for('public.compare') }}"><i class="fa-solid fa-chart-simple"></i> Compare dashboard</a>
-  <button class="btn-pw-outline btn-sm-pw" data-bs-toggle="modal" data-bs-target="#compareModal">
-    <i class="fa-solid fa-scale-balanced"></i> Compare Prices
+  <a class="cmp-pill" href="{{ url_for('public.compare', product_id=results[0].product_id if q and results and results[0].product_id else none) }}"><i class="fa-solid fa-ranking-star"></i> Compare dashboard</a>
+  <button class="cmp-pill ghost" type="button" data-bs-toggle="modal" data-bs-target="#compareModal">
+    <i class="fa-solid fa-scale-balanced"></i> Quick compare
   </button>
 </div>
 {% endif %}
