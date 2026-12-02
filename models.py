@@ -148,6 +148,7 @@ class User(UserMixin, Model):
         "is_verified_vendor": False,
         "subscription_status": "trial",  # active | inactive | trial
         "is_active_flag": True,
+        "disabled_at": None,             # set when an administrator disables the account
         "created_at": datetime.utcnow,
         "address": None,
         "business_name": None,
@@ -185,6 +186,22 @@ class User(UserMixin, Model):
 
     def check_password(self, raw_password):
         return check_password_hash(self.password_hash, raw_password)
+
+    def inactive_reason(self):
+        """Why this account can't sign in: (message, flash category). None if it is active."""
+        if self.is_active_flag:
+            return None
+        disabled = ("Your account has been disabled by the PresyoWatch administrator. "
+                    "Please contact the administrator if you think this is a mistake.", "danger")
+        if self.disabled_at:
+            return disabled
+        if self.role == "vendor" and self.vendor_status == "suspended":
+            return "Your vendor account has been suspended. Please contact your LGU.", "danger"
+        if self.role not in ("lgu_staff", "dti_da"):
+            return disabled  # only staff sign-ups wait for approval; anyone else inactive was disabled
+        if self.application_status == "rejected":
+            return "Your access request was not approved. Please contact the PresyoWatch administrator.", "danger"
+        return "Your account is pending administrator approval.", "warning"
 
     def is_lgu_or_agency(self):
         return self.role in ("lgu_staff", "dti_da", "admin")

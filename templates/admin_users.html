@@ -57,7 +57,7 @@
         {% endif %}
       </td>
       <td>{{ u.city or '-' }}</td>
-      <td>{% if u.is_active_flag %}<span class="badge badge-verified">Active</span>{% elif u.application_status == 'rejected' %}<span class="badge bg-danger">Rejected</span>{% else %}<span class="badge bg-secondary">Pending/Disabled</span>{% endif %}</td>
+      <td>{% if u.is_active_flag %}<span class="badge badge-verified">Active</span>{% elif u.disabled_at or u.role not in ['lgu_staff', 'dti_da'] %}<span class="badge bg-dark">{{ 'Suspended' if u.vendor_status == 'suspended' else 'Disabled' }}</span>{% elif u.application_status == 'rejected' %}<span class="badge bg-danger">Rejected</span>{% else %}<span class="badge bg-secondary">Pending</span>{% endif %}</td>
       <td>
         {% if u.role == 'vendor' %}
           {% if u.is_verified_vendor %}<span class="badge bg-success">Verified Vendor</span>
@@ -76,7 +76,7 @@
         {% else %}-{% endif %}
       </td>
       <td>
-        {% if not u.is_active_flag %}
+        {% if not u.is_active_flag and not u.disabled_at and u.role in ['lgu_staff', 'dti_da'] %}
         <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.user_id) }}" class="d-inline">
           <button class="btn btn-sm btn-success">Approve</button>
         </form>

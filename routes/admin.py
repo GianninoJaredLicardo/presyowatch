@@ -49,7 +49,7 @@ def dashboard():
         total_reports=PriceReport.count(),
         total_alerts=Alert.count(),
         open_alerts=Alert.count(is_resolved=False),
-        pending_approvals=User.count(is_active_flag=False),
+        pending_approvals=sum(1 for u in User.find(is_active_flag=False) if not u.disabled_at),
         role_labels=[r[0] for r in by_role],
         role_values=[r[1] for r in by_role],
         status_labels=[s[0] for s in by_status],
@@ -145,6 +145,7 @@ def applications():
 def approve_user(user_id):
     user = User.get_or_404(user_id)
     user.is_active_flag = True
+    user.disabled_at = None
     user.subscription_status = "active"
     if user.role in ("lgu_staff", "dti_da"):
         user.application_status = "approved"
@@ -175,7 +176,9 @@ def reject_user(user_id):
 def toggle_active(user_id):
     user = User.get_or_404(user_id)
     user.is_active_flag = not user.is_active_flag
+    user.disabled_at = None if user.is_active_flag else datetime.utcnow()
     user.save()
+    log_action(current_user, "enable_user" if user.is_active_flag else "disable_user", user.email)
     flash(f"{user.full_name}'s account is now {'active' if user.is_active_flag else 'disabled'}.", "info")
     return redirect(url_for("admin.users"))
 

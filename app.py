@@ -60,6 +60,21 @@ def create_app():
     from utils.csrf import init_csrf
     init_csrf(app)
 
+    @app.before_request
+    def _sign_out_inactive():
+        """An account disabled or suspended while signed in is signed out on its next click."""
+        # (An inactive user isn't "authenticated" in Flask-Login, but is still the session's user, not anonymous.)
+        if not current_user.is_anonymous and not current_user.is_active and request.endpoint != "static":
+            from flask import flash, redirect, url_for
+            from flask_login import logout_user
+            reason = current_user.inactive_reason()
+            portal = {"admin": "auth.admin_login", "lgu_staff": "auth.staff_login",
+                      "dti_da": "auth.staff_login"}.get(current_user.role, "auth.login")
+            logout_user()
+            if reason:
+                flash(*reason)
+            return redirect(url_for(portal))
+
     @login_manager.user_loader
     def load_user(user_id):
         return User.get(int(user_id))

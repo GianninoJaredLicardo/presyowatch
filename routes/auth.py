@@ -210,12 +210,7 @@ def _login(portal):
             return redirect(here)
 
         if not user.is_active_flag:
-            if user.role == "vendor" and user.vendor_status == "suspended":
-                flash("Your vendor account has been suspended. Please contact your LGU.", "danger")
-            elif user.application_status == "rejected":
-                flash("Your access request was not approved. Please contact the PresyoWatch administrator.", "danger")
-            else:
-                flash("Your account is pending administrator approval.", "warning")
+            flash(*user.inactive_reason())
             return redirect(here)
 
         login_user(user)
