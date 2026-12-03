@@ -158,6 +158,12 @@ class User(UserMixin, Model):
         "vendor_verified_at": None,
         "badge_paid_at": None,           # vendor paid the Verified badge fee; waiting for LGU review
         "badge_payment_id": None,
+        # Vendor QR code. The LGU can revoke it (printed copies stop working); issuing a new one
+        # bumps qr_version, so codes printed before the revoke stay dead.
+        "qr_version": 0,
+        "qr_revoked_at": None,
+        "qr_revoked_reason": None,
+        "qr_revoked_by": None,
         # Legacy whole-vendor overpricing flag. Unused now (flags are per listing) but kept so
         # existing user documents that still have these fields keep loading.
         "is_price_flagged": False,

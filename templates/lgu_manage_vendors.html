@@ -12,8 +12,8 @@
   <input class="input-pw" type="search" name="q" value="{{ q }}" placeholder="Search vendors...">
 </form>
 <div class="chips">
-  {% for s in ['all', 'review', 'active', 'pending', 'suspended', 'verified'] %}
-    <a class="chip {{ 'active' if status == s }}" href="{{ url_for('lgu.manage', tab='vendors', status=s, q=q or None) }}">{% if s == 'review' %}<i class="fa-solid fa-receipt"></i> Paid · to review{% else %}{{ s|title }}{% endif %}</a>
+  {% for s in ['all', 'review', 'active', 'pending', 'suspended', 'verified', 'qr_revoked'] %}
+    <a class="chip {{ 'active' if status == s }}" href="{{ url_for('lgu.manage', tab='vendors', status=s, q=q or None) }}">{% if s == 'review' %}<i class="fa-solid fa-receipt"></i> Paid · to review{% elif s == 'qr_revoked' %}<i class="fa-solid fa-qrcode"></i> QR revoked{% else %}{{ s|title }}{% endif %}</a>
   {% endfor %}
 </div>
 
@@ -25,6 +25,7 @@
     <div class="text-end d-flex flex-column gap-1 align-items-end">
       {{ status_pill(v.vendor_status) }}
       {% if v.is_verified_vendor %}{{ verified() }}{% endif %}
+      {% if v.qr_revoked_at %}<span class="pill red"><i class="fa-solid fa-ban"></i> QR revoked</span>{% endif %}
       {% if flagged_items and flagged_items[v.user_id] %}<span class="pill red"><i class="fa-solid fa-flag"></i> {{ flagged_items[v.user_id] }} flagged item{{ 's' if flagged_items[v.user_id] != 1 }}</span>{% endif %}
     </div>
   </div>
@@ -34,6 +35,10 @@
   {% endif %}
   {% if v.is_verified_vendor and v.vendor_verified_at %}
   <div class="vbadge-note"><i class="fa-solid fa-shield-halved"></i> Verified badge approved {{ v.vendor_verified_at|localtime('%b %d, %Y') }}</div>
+  {% endif %}
+  {% if v.qr_revoked_at %}
+  <div class="qr-rev-note"><i class="fa-solid fa-qrcode"></i>
+    <div>QR code revoked {{ v.qr_revoked_at|localtime('%b %d, %Y') }}<small>{{ v.qr_revoked_reason }}</small></div></div>
   {% endif %}
   <div class="d-flex gap-2 flex-wrap">
     {% if v.vendor_status == 'suspended' %}
@@ -60,8 +65,35 @@
       {% endif %}
     {% endif %}
     
+    {% if current_user.role == 'lgu_staff' %}
+      {% if v.qr_revoked_at %}
+        <form method="POST" action="{{ url_for('lgu.reissue_vendor_qr', vendor_id=v.user_id) }}"
+              onsubmit="return confirm('Issue a new QR code to {{ (v.business_name or v.full_name)|e }}? Their old printed QR code stays invalid.')">
+          <button class="btn-soft btn-sm-pw" type="submit"><i class="fa-solid fa-rotate"></i> Issue new QR</button></form>
+      {% else %}
+        <button class="btn-danger-soft btn-sm-pw" type="button" data-bs-toggle="collapse" data-bs-target="#qrRev{{ v.user_id }}"
+                aria-expanded="false" aria-controls="qrRev{{ v.user_id }}"><i class="fa-solid fa-ban"></i> Revoke QR</button>
+      {% endif %}
+    {% endif %}
     <a class="btn-blue btn-soft btn-sm-pw" href="{{ url_for('public.vendor_page', vendor_id=v.user_id) }}">View</a>
   </div>
+  {% if current_user.role == 'lgu_staff' and not v.qr_revoked_at %}
+  <form method="POST" action="{{ url_for('lgu.revoke_vendor_qr', vendor_id=v.user_id) }}" class="collapse qr-rev-form" id="qrRev{{ v.user_id }}">
+    <b class="d-block mb-1">Revoke this stall's QR code?</b>
+    <small class="d-block text-muted mb-2">Shoppers who scan it will see that it's no longer valid, and the vendor can't download it again
+      until you issue a new one.</small>
+    <select class="input-pw mb-2" name="reason" required onchange="this.form.other.hidden = this.value !== 'other'">
+      <option value="" disabled selected>Choose a reason</option>
+      {% for r in qr_reasons %}<option>{{ r }}</option>{% endfor %}
+      <option value="other">Other…</option>
+    </select>
+    <input class="input-pw mb-2" name="other" maxlength="200" placeholder="Write the reason" hidden>
+    <div class="d-flex gap-2 justify-content-end">
+      <button class="btn-pale btn-sm-pw" type="button" data-bs-toggle="collapse" data-bs-target="#qrRev{{ v.user_id }}">Cancel</button>
+      <button class="btn-danger-soft btn-sm-pw" type="submit"><i class="fa-solid fa-ban"></i> Revoke QR</button>
+    </div>
+  </form>
+  {% endif %}
 </div>
 {% else %}
 <div class="pw-card text-center text-muted">No vendors match.</div>

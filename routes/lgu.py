@@ -869,12 +869,14 @@ def _manage_vendors():
             "active": v.vendor_status == "active", "pending": v.vendor_status == "pending",
             "suspended": v.vendor_status == "suspended",
             "review": bool(v.badge_paid_at) and not v.is_verified_vendor,
+            "qr_revoked": bool(v.qr_revoked_at),
         }.get(status, True)
 
     vendors = sorted((v for v in vendors if keep(v)), key=lambda v: (v.business_name or v.full_name).lower())
     flagged_items = Counter(l.vendor_id for l in Listing.find(is_price_flagged=True))
     return render_template("lgu_manage_vendors.html", vendors=vendors, markets=markets, status=status,
-                           q=request.args.get("q", ""), flagged_items=flagged_items)
+                           q=request.args.get("q", ""), flagged_items=flagged_items,
+                           qr_reasons=QR_REVOKE_REASONS)
 
 
 def _gather_export_rows(date_from, date_to, market_id):
@@ -909,7 +911,7 @@ def _manage_reports():
     )
 
 
-def _vendor_action(vendor_id, message, notice=None, **changes):
+def _vendor_action(vendor_id, message, notice=None, action=None, detail=None, **changes):
     vendor = User.get_or_404(vendor_id)
     if vendor.role != "vendor":
         abort(404)
@@ -919,7 +921,8 @@ def _vendor_action(vendor_id, message, notice=None, **changes):
     if notice:
         title, body, link, icon, tone = notice
         notify(vendor.user_id, title, body, link=link, icon=icon, tone=tone)
-    log_action(current_user, "vendor_" + message.split()[0].lower(), vendor.business_name or vendor.full_name)
+    name = vendor.business_name or vendor.full_name
+    log_action(current_user, action or "vendor_" + message.split()[0].lower(), f"{name}: {detail}" if detail else name)
     flash(f"{vendor.business_name or vendor.full_name}: {message}.", "success")
     return redirect(request.referrer or url_for("lgu.manage"))
 
@@ -955,6 +958,45 @@ def approve_vendor(vendor_id):
                           notice=("You're now a Verified vendor",
                                   "Your LGU approved your Verified badge. Shoppers will see it on your stall page.",
                                   "/vendor/profile", "certificate", "good"))
+
+
+QR_REVOKE_REASONS = ("Code copied or misused by another stall", "Stall closed or moved",
+                     "Prices on the stall page are misleading", "Vendor asked for a new code")
+
+
+@bp.route("/vendors/<int:vendor_id>/qr/revoke", methods=["POST"])
+@lgu_admin_only
+def revoke_vendor_qr(vendor_id):
+    if current_user.role != "lgu_staff":
+        abort(403)
+    vendor = User.get_or_404(vendor_id)
+    if vendor.role != "vendor":
+        abort(404)
+    if vendor.qr_revoked_at:
+        flash("That QR code is already revoked.", "info")
+        return redirect(request.referrer or url_for("lgu.manage"))
+    reason = (request.form.get("other") or "").strip() if request.form.get("reason") == "other" else request.form.get("reason", "")
+    reason = reason.strip()[:200] or "Revoked by the LGU"
+    return _vendor_action(vendor_id, "QR code revoked", qr_revoked_at=datetime.utcnow(), qr_revoked_reason=reason,
+                          qr_revoked_by=current_user.user_id, action="vendor_qr_revoked", detail=reason,
+                          notice=("Your stall QR code was revoked",
+                                  f"Your LGU revoked your QR code: {reason}. Shoppers who scan it see that it's no longer valid. "
+                                  "Contact your LGU office to get a new one.", "/vendor/profile", "qrcode", "bad"))
+
+
+@bp.route("/vendors/<int:vendor_id>/qr/reissue", methods=["POST"])
+@lgu_admin_only
+def reissue_vendor_qr(vendor_id):
+    if current_user.role != "lgu_staff":
+        abort(403)
+    vendor = User.get_or_404(vendor_id)
+    if vendor.role != "vendor":
+        abort(404)
+    return _vendor_action(vendor_id, "new QR code issued", qr_version=(vendor.qr_version or 0) + 1,
+                          qr_revoked_at=None, qr_revoked_reason=None, qr_revoked_by=None, action="vendor_qr_reissued",
+                          notice=("You have a new stall QR code",
+                                  "Your LGU issued you a new QR code. Download and print it from your profile. "
+                                  "Your old printed QR code no longer works.", "/vendor/profile", "qrcode", "good"))
 
 
 def _alert_action(alert_id, status, label):

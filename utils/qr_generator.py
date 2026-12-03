@@ -98,8 +98,10 @@ def market_price_search_url(base_url: str, market_id: int) -> str:
     return f"{base_url.rstrip('/')}/prices/search?market_id={market_id}"
 
 
-def vendor_qr_url(base_url: str, vendor_id: int) -> str:
-    return f"{base_url.rstrip('/')}/vendor/{vendor_id}?src=qr"
+def vendor_qr_url(base_url: str, vendor_id: int, version: int = 0) -> str:
+    """version > 0 after the LGU issued a new QR code; older printed codes no longer match."""
+    url = f"{base_url.rstrip('/')}/vendor/{vendor_id}?src=qr"
+    return f"{url}&k={version}" if version else url
 
 
 def report_verification_url(base_url: str, report_id: int) -> str:

@@ -1784,3 +1784,23 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .pu-help summary { cursor: pointer; font-weight: 700; color: var(--primary-dark); font-size: .9rem; }
 .pu-example { font-size: .8rem; }
 .pu-example th { font-size: .72rem; color: var(--muted); }
+
+/* ---- Vendor QR revoke (LGU) ---- */
+.qr-rev-note { display: flex; gap: 10px; align-items: flex-start; background: var(--red-soft); color: var(--red-dark);
+  border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: .82rem; font-weight: 600; }
+.qr-rev-note i { margin-top: 3px; }
+.qr-rev-note small { display: block; font-weight: 500; opacity: .85; }
+.qr-rev-form { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid #f1c9c4; font-size: .88rem; }
+.qr-revoked-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 16px;
+  border: 1px dashed #e8b4ad; border-radius: 14px; background: #fdf4f3; margin-bottom: 14px; }
+.qr-revoked-box > b { color: var(--red-dark); }
+.qr-revoked-box > small { color: var(--muted); }
+.qr-revoked-icon { position: relative; display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 16px;
+  background: var(--red-soft); color: var(--red-dark); font-size: 1.7rem; margin-bottom: 6px; }
+.qr-revoked-icon .fa-ban { position: absolute; right: -6px; bottom: -6px; font-size: 1.05rem; background: #fff; border-radius: 50%;
+  padding: 3px; color: #c0392b; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.qr-revoked-icon.lg { width: 84px; height: 84px; font-size: 2.4rem; border-radius: 22px; }
+.qr-revoked-icon.lg .fa-ban { font-size: 1.4rem; }
+.qr-dead { max-width: 420px; margin: 9vh auto 0; text-align: center; }
+.qr-dead h4 { margin: 10px 0 8px; color: var(--title); font-weight: 800; }
+.qr-dead p { color: var(--muted); margin-bottom: 22px; }

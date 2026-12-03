@@ -367,7 +367,7 @@ def profile():
         "vendor_profile.html",
         scans=_weekly_scans(),
         market=Market.get(current_user.market_id) if current_user.market_id else None,
-        qr_target=vendor_qr_url(public_base_url(), current_user.user_id),
+        qr_target=vendor_qr_url(public_base_url(), current_user.user_id, current_user.qr_version or 0),
         qr_local_only=is_local_network_url(public_base_url()),
     )
 

@@ -38,8 +38,18 @@
 
 <div class="pw-card text-center">
   <div class="card-title text-start">My Vendor QR Code</div>
+  {% if u.qr_revoked_at %}
+  <div class="qr-revoked-box">
+    <span class="qr-revoked-icon"><i class="fa-solid fa-qrcode"></i><i class="fa-solid fa-ban"></i></span>
+    <b>Your QR code was revoked by your LGU</b>
+    <small>{{ u.qr_revoked_reason }} · {{ u.qr_revoked_at|localtime('%b %d, %Y') }}</small>
+    <p class="small text-muted mb-0 mt-2">Take down your printed QR code. Shoppers who scan it see that it's no longer valid.
+      Contact your LGU office to get a new one.</p>
+  </div>
+  {% else %}
   <img src="{{ url_for('public.vendor_qr', vendor_id=u.user_id) }}" width="200" class="mb-2" alt="Vendor QR code">
   <p class="small text-muted">Place this QR code in your store for customers to scan and view your prices</p>
+  {% if u.qr_version %}<div class="small-note mb-2"><i class="fa-solid fa-rotate"></i> New code from your LGU. Replace any QR code you printed before.</div>{% endif %}
   <div class="small text-muted mb-2" style="overflow-wrap:anywhere">Opens <b>{{ qr_target }}</b>
     {% if qr_local_only %}<br><span class="text-danger">This address only works for phones on the same Wi-Fi. Don't print this one; download it again from the live site.</span>{% endif %}
   </div>
@@ -47,6 +57,7 @@
     <a class="btn-pw" href="{{ url_for('public.vendor_qr', vendor_id=u.user_id) }}" download="presyowatch-vendor-qr.png">Download</a>
     <a class="btn-pw-outline" href="javascript:window.print()">Print</a>
   </div>
+  {% endif %}
   <span class="pill gray" style="padding:8px 22px">{{ scans }} scans this week</span>
   <a class="preview-link" href="{{ url_for('public.vendor_page', vendor_id=u.user_id) }}">
     <span class="preview-link-icon"><i class="fa-regular fa-eye"></i></span>

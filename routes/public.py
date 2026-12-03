@@ -111,6 +111,9 @@ def vendor_page(vendor_id):
         abort(404)
 
     if request.args.get("src") == "qr":
+        if vendor.qr_revoked_at or request.args.get("k", 0, type=int) != (vendor.qr_version or 0):
+            # Revoked by the LGU, or an old code replaced by a newer one: don't count the scan.
+            return render_template("qr_revoked.html", vendor=vendor), 410
         ScanEvent(vendor_id=vendor_id).save()
 
     market = Market.get(vendor.market_id) if vendor.market_id else None
@@ -167,7 +170,10 @@ def market_qr(market_id):
 
 @bp.route("/qr/vendor/<int:vendor_id>.png")
 def vendor_qr(vendor_id):
-    return _png(vendor_qr_url(public_base_url(), vendor_id))
+    vendor = User.get(vendor_id)
+    if vendor is None or vendor.role != "vendor" or vendor.qr_revoked_at:
+        abort(404)  # a revoked QR can't be downloaded again
+    return _png(vendor_qr_url(public_base_url(), vendor_id, vendor.qr_version or 0))
 
 
 @bp.route("/qr/site.png")

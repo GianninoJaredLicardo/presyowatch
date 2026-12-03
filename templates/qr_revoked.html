@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set hide_nav = not nav_current_user.is_authenticated %}
+{% block title %}QR code no longer valid — PresyoWatch{% endblock %}
+{% block content %}
+<div class="qr-dead">
+  <span class="qr-revoked-icon lg"><i class="fa-solid fa-qrcode"></i><i class="fa-solid fa-ban"></i></span>
+  {% if vendor.qr_revoked_at %}
+  <h4>This QR code was revoked</h4>
+  <p>The LGU revoked this stall's QR code. Prices it led to may not be reliable, so it no longer opens the stall page.</p>
+  {% else %}
+  <h4>This QR code has been replaced</h4>
+  <p>This is an old QR code. The stall has a newer one from the LGU, so ask the vendor to scan their current code.</p>
+  {% endif %}
+  <a class="btn-pw btn-block mb-2" href="{{ url_for('public.price_search') }}"><i class="fa-solid fa-magnifying-glass"></i> Search verified market prices</a>
+  <a class="btn-pw-outline btn-block" href="{{ url_for('public.home') }}">Go to PresyoWatch</a>
+</div>
+{% endblock %}
