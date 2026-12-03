@@ -4,7 +4,7 @@
 {% block content %}
 <h4 class="page-title">Report a Price</h4>
 
-<form method="POST" enctype="multipart/form-data" class="pw-card" id="reportForm">
+<form method="POST" class="pw-card" id="reportForm">
   <div class="field">
     <label class="form-label" for="rpMarket">Market/Location</label>
     <select class="input-pw" id="rpMarket" name="market_id">
@@ -29,19 +29,10 @@
       <option value="">Choose a vendor first</option>
     </select>
   </div>
-  <div class="field">
-    <label class="form-label" for="rpPrice">Price</label>
-    <input class="input-pw" id="rpPrice" type="number" step="0.01" min="0.01" name="price" placeholder="₱" required>
-    <div class="small-note mt-1" id="rpListed" hidden></div>
-  </div>
+  <div class="small-note mb-3" id="rpListed" hidden></div>
   <div class="field">
     <label class="form-label">Date Reported</label>
     <input class="input-pw" type="date" name="report_date" value="{{ today }}" max="{{ today }}">
-  </div>
-  <div class="field">
-    <label class="btn-pale btn-block"><i class="fa-solid fa-camera"></i> <span id="photoLabel">Add Photo (Optional)</span>
-      <input type="file" name="photo" accept="image/png,image/jpeg" hidden onchange="document.getElementById('photoLabel').textContent = this.files[0] ? this.files[0].name : 'Add Photo (Optional)'">
-    </label>
   </div>
   <button class="btn-pw btn-block" type="submit">Submit Report</button>
 </form>
@@ -69,7 +60,6 @@
   const market = document.getElementById('rpMarket');
   const vendor = document.getElementById('rpVendor');
   const item = document.getElementById('rpItem');
-  const price = document.getElementById('rpPrice');
   const listed = document.getElementById('rpListed');
   const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -113,7 +103,7 @@
     const v = vendors.find((x) => String(x.id) === vendor.value);
     const it = v && v.items.find((x) => String(x.id) === item.value);
     listed.hidden = !(it && it.price);
-    if (it && it.price) listed.textContent = "Vendor's listed price: " + peso(it.price);
+    if (it && it.price) listed.textContent = "Price to report: " + peso(it.price) + " (the vendor's listed price)";
   }
 
   market.addEventListener('change', () => {
@@ -135,13 +125,6 @@
   });
 
   item.addEventListener('change', showItem);
-
-  // Typing a price before choosing what it's for: point back to the missing step.
-  price.addEventListener('focus', () => {
-    if (!market.value) marketBox.showAlert('Please choose a Market/Location first.');
-    else if (!vendor.value) vendorBox.showAlert('Please choose a Vendor / Store first.');
-    else if (!item.value) itemBox.showAlert('Please choose a Commodity first.');
-  });
 
   // The real <select>s are hidden, so check them here instead of with the browser's "required".
   form.addEventListener('submit', (e) => {

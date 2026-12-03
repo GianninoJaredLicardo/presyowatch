@@ -172,7 +172,6 @@ def report_price():
         market = markets.get(request.form.get("market_id", type=int))
         vendor = next((v for v in vendors if v.user_id == request.form.get("vendor_id", type=int)), None)
         listing = Listing.get(request.form.get("listing_id", type=int) or 0)
-        price = request.form.get("price", type=float)
 
         if market is None:
             flash("Please choose a market from the list.", "danger")
@@ -183,8 +182,13 @@ def report_price():
         if listing is None or listing.vendor_id != vendor.user_id:
             flash("Please choose one of that vendor's commodities.", "danger")
             return back
-        if price is None or not price > 0:
-            flash("Enter a valid price.", "danger")
+        # The report is for the vendor's listed price of that item (shoppers don't type a price).
+        try:
+            price = round(float(listing.price), 2) if listing.price is not None else None
+        except (TypeError, ValueError):
+            price = None
+        if not price or price <= 0:
+            flash(f"{vendor.business_name or vendor.full_name} hasn't posted a price for {listing.name} yet.", "warning")
             return back
         try:
             report_date = _parse_date(request.form.get("report_date") or str(date.today()))
@@ -203,26 +207,16 @@ def report_price():
             product = Product(product_name=listing.name, unit=listing.unit or "kg",
                               category=(listing.category or "others").lower()).save()
 
-        photo = request.files.get("photo")
-        photo_path = None
-        if photo and photo.filename and allowed_file(photo.filename):
-            try:
-                photo_path = file_store.save_photo(photo, owner_id=current_user.user_id, kind="report_photo")
-            except file_store.InvalidImage:
-                flash("The photo couldn't be read, so the report was sent without it.", "warning")
-
+        photo_path = None  # the report form no longer takes a photo
         _, is_spike = create_report(
             current_user.user_id, product.product_id, market.market_id, price,
             report_date, photo_path, vendor.business_name or vendor.full_name,
         )
         # Let the vendor know a shopper reported a price for their item (the shopper stays anonymous).
-        listed = float(listing.price) if listing.price else None
-        compare = (f" Your listed price is ₱{listed:,.2f}." if listed else "")
         notify(vendor.user_id, f"Price reported for {listing.name}",
-               f"A shopper at {market.market_name} reported ₱{price:,.2f} on {report_date:%b %d, %Y}.{compare} "
-               "The LGU will review it.",
-               link="/vendor/prices", icon="tag",
-               tone="warn" if is_spike or (listed and abs(price - listed) >= 0.01) else "info")
+               f"A shopper at {market.market_name} reported your price of ₱{price:,.2f} on {report_date:%b %d, %Y}. "
+               "The LGU will review it." + (" It was flagged as a possible price spike." if is_spike else ""),
+               link="/vendor/prices", icon="tag", tone="warn" if is_spike else "info")
         if is_spike:
             flash(
                 "Your report was submitted and automatically flagged for LGU review "
