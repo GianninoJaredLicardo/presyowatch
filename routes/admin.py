@@ -5,7 +5,7 @@ from functools import wraps
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
 
-from models import User, PriceReport, Alert, Product, DtiSrp
+from models import Market, User, PriceReport, Alert, Product, DtiSrp
 from routes.auth import CITIES
 from utils.helpers import log_action, read_name_fields
 from utils.notifications import notify
@@ -62,7 +62,24 @@ def dashboard():
 @admin_required
 def users():
     all_users = sorted(User.all(), key=lambda u: u.created_at, reverse=True)
-    return render_template("admin_users.html", users=all_users)
+    markets = Market.index()
+    for u in all_users:
+        u.group = {"resident": "residents", "vendor": "vendors", "lgu_staff": "lgu",
+                   "dti_da": "dti", "admin": "admins"}.get(u.role, "residents")
+        if u.is_active_flag:
+            u.state = "active"
+        elif u.disabled_at or u.role not in ("lgu_staff", "dti_da"):
+            u.state = "suspended" if u.vendor_status == "suspended" else "disabled"
+        elif u.application_status == "rejected":
+            u.state = "rejected"
+        else:
+            u.state = "pending"
+        m = markets.get(u.market_id)
+        u.market_label = m.market_name if m else None
+    counts = {"all": len(all_users)}
+    for u in all_users:
+        counts[u.group] = counts.get(u.group, 0) + 1
+    return render_template("admin_users.html", users=all_users, counts=counts)
 
 
 @bp.route("/users/create", methods=["POST"])

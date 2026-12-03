@@ -1646,3 +1646,57 @@ body.acct-out-open { overflow: hidden; }
 .qr-locked i { font-size: 1.6rem; }
 .qr-locked small { font-size: .72rem; }
 select.input-pw:disabled { opacity: .6; cursor: not-allowed; }
+
+/* ---- Admin: Manage Users (fits the screen, paged) ---- */
+.au-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.au-add { border-radius: 10px; font-weight: 700; padding: 7px 14px; }
+.au-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.au-tab {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: #fff; color: var(--muted); font-size: .84rem; font-weight: 700; transition: background .12s, color .12s, border-color .12s;
+}
+.au-tab span { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--ink); font-size: .72rem; }
+.au-tab:hover { border-color: var(--line-strong); color: var(--ink); }
+.au-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.au-tab.active span { background: rgba(255, 255, 255, .22); color: #fff; }
+.au-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.au-search { position: relative; flex: 1; max-width: 420px; }
+.au-search i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #9aa393; font-size: .8rem; }
+.au-search input { padding-left: 32px; border-radius: 10px; }
+.au-tools select { width: auto; border-radius: 10px; }
+.au-range { margin-left: auto; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.au-table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.au-table { table-layout: fixed; font-size: .86rem; }
+.au-table thead th { background: var(--surface-2); color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--line); padding: 9px 12px; }
+.au-table th:nth-child(1) { width: 30%; } .au-table th:nth-child(2) { width: 14%; } .au-table th:nth-child(3) { width: 30%; }
+.au-table th:nth-child(4) { width: 11%; } .au-table th:nth-child(5) { width: 15%; }
+.au-table td { padding: 5px 12px; border-color: var(--line); }
+.au-table tr[hidden] { display: none; }
+.au-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.au-user b { color: var(--title); font-size: .88rem; }
+.au-user small { color: var(--muted); font-size: .76rem; }
+.au-av { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-weight: 800; font-size: .85rem; color: #fff; background: #7d8778; }
+.au-av.g-residents { background: #3b82c4; } .au-av.g-vendors { background: var(--primary); } .au-av.g-lgu { background: #b7791f; }
+.au-av.g-dti { background: #1d4e7c; } .au-av.g-admins { background: #6b3fa0; }
+.au-role { font-size: .8rem; color: var(--muted); }
+.au-role-select { font-size: .78rem; border-radius: 8px; padding-top: 2px; padding-bottom: 2px; max-width: 130px; }
+.au-details { display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; }
+.au-details > span:first-child { min-width: 0; }
+td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 2px 9px; border-radius: 999px; border: 0; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.au-chip.ok { background: var(--primary-soft); color: var(--primary-dark); }
+.au-chip.link { background: #fff; color: var(--primary); box-shadow: inset 0 0 0 1px #cfe6d7; cursor: pointer; }
+.au-chip.link:hover { background: var(--primary-soft); }
+.au-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.au-status.s-active { background: var(--primary-soft); color: var(--primary-dark); }
+.au-status.s-pending { background: var(--accent-soft); color: #8a5a00; }
+.au-status.s-disabled, .au-status.s-suspended { background: #2b2f2a; color: #fff; }
+.au-status.s-rejected { background: var(--red-soft); color: var(--red-dark); }
+.au-icon { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: .8rem; }
+.au-icon:hover { background: var(--surface-2); color: var(--ink); }
+.au-icon.ok { color: var(--primary); border-color: #cfe6d7; } .au-icon.ok:hover { background: var(--primary-soft); }
+.au-icon.bad { color: var(--red-dark); border-color: #f6c9c4; } .au-icon.bad:hover { background: var(--red-soft); }
+.au-empty { padding: 30px; text-align: center; color: var(--muted); }
+.au-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 10px; font-size: .84rem; color: var(--muted); }
+.au-pager .btn { border-radius: 9px; width: 34px; }
+.admin-main .app-shell.wide:has(.au) { padding-bottom: 18px; }

@@ -2,95 +2,215 @@
 {% from "_ui.html" import name_fields %}
 {% block title %}Manage Users — PresyoWatch{% endblock %}
 {% block content %}
-<h4 class="mb-3"><i class="fa-solid fa-users-gear"></i> Manage Users</h4>
+{% set groups = [('all', 'All', 'users'), ('residents', 'Consumers', 'user'), ('vendors', 'Vendors', 'store'),
+                 ('lgu', 'LGU', 'landmark'), ('dti', 'DTI / DA', 'scale-balanced'), ('admins', 'Admins', 'user-shield')] %}
+<div class="au">
+  <div class="au-head">
+    <h4 class="mb-0"><i class="fa-solid fa-users-gear"></i> Manage Users</h4>
+    <button class="btn btn-success btn-sm au-add" type="button" data-bs-toggle="modal" data-bs-target="#addUser">
+      <i class="fa-solid fa-user-plus"></i> Add staff account
+    </button>
+  </div>
 
-<div class="card mb-4">
-  <div class="card-body">
-    <h6 class="mb-3"><i class="fa-solid fa-user-plus"></i> Add LGU / DTI-DA / Admin Account</h6>
-    <form method="POST" action="{{ url_for('admin.create_user') }}" class="row g-2">
-      {{ name_fields(compact=true) }}
-      <div class="col-md-3"><input type="email" name="email" class="form-control" placeholder="Email" required></div>
-      <div class="col-md-2">
-        <select name="role" class="form-select" required>
-          <option value="lgu_staff">LGU Staff</option>
-          <option value="dti_da">DTI / DA</option>
-          <option value="admin">Admin</option>
-        </select>
-      </div>
-      <div class="col-md-2">
-        <select name="city" class="form-select">
-          <option value="">City (optional)</option>
-          <option>Cebu City</option>
-          <option>Lapu-Lapu City</option>
-        </select>
-      </div>
-      <div class="col-md-2"><input name="org_name" class="form-control" placeholder="Office / Agency"></div>
-      <div class="col-md-3"><input name="division" class="form-control" placeholder="Division (optional)"></div>
-      <div class="col-md-3"><button class="btn btn-success w-100">Create Account</button></div>
-    </form>
-    <div class="small text-muted mt-2">A temporary password is shown after creation. The account is active right away.</div>
+  <div class="au-tabs" role="tablist" aria-label="Account type">
+    {% for key, label, icon in groups %}
+    <button type="button" class="au-tab" role="tab" data-group="{{ key }}">
+      <i class="fa-solid fa-{{ icon }}"></i> {{ label }} <span>{{ counts.get(key, 0) }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <div class="au-tools">
+    <div class="au-search"><i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" id="auSearch" class="form-control form-control-sm" placeholder="Search name, email, office or market…" autocomplete="off"></div>
+    <select id="auStatus" class="form-select form-select-sm" aria-label="Status">
+      <option value="">Any status</option>
+      <option value="active">Active</option>
+      <option value="pending">Pending approval</option>
+      <option value="disabled">Disabled</option>
+      <option value="suspended">Suspended</option>
+      <option value="rejected">Rejected</option>
+    </select>
+    <span class="au-range" id="auRange"></span>
+  </div>
+
+  <div class="au-table-wrap" id="auWrap">
+    <table class="table table-hover align-middle au-table mb-0">
+      <thead><tr><th>User</th><th>Role</th><th>Details</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody id="auRows">
+        {% for u in users %}
+        <tr data-group="{{ u.group }}" data-state="{{ u.state }}"
+            data-q="{{ [u.full_name, u.email, u.business_name, u.org_name, u.market_label, u.city]|select|join(' ')|lower }}">
+          <td>
+            <div class="au-user">
+              <span class="au-av g-{{ u.group }}">{{ ((u.business_name or u.full_name or '?')[:1])|upper }}</span>
+              <div class="min-w-0">
+                <b class="text-truncate d-block">{{ u.business_name or u.full_name }}</b>
+                <small class="text-truncate d-block">{{ u.email }}</small>
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if u.user_id == current_user.user_id %}
+              <span class="au-role">{{ u.role.replace('_',' ')|title }} (you)</span>
+            {% else %}
+            <form method="POST" action="{{ url_for('admin.change_role', user_id=u.user_id) }}">
+              <select name="role" class="form-select form-select-sm au-role-select" aria-label="Role of {{ u.full_name }}"
+                      onchange="if (confirm('Change this account\'s role?')) this.form.submit(); else this.value = this.dataset.was" data-was="{{ u.role }}">
+                {% for r, label in [('resident','Consumer'),('vendor','Vendor'),('lgu_staff','LGU Staff'),('dti_da','DTI / DA'),('admin','Admin')] %}
+                <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </form>
+            {% endif %}
+          </td>
+          <td class="au-details">
+            {% if u.role == 'vendor' %}
+              <span class="text-truncate">{{ u.market_label or 'No market' }}</span>
+              {% if u.is_verified_vendor %}<span class="au-chip ok"><i class="fa-solid fa-certificate"></i> Verified</span>
+              {% else %}
+              <form method="POST" action="{{ url_for('admin.verify_vendor', user_id=u.user_id) }}" class="d-inline">
+                <button class="au-chip link" type="submit"><i class="fa-solid fa-certificate"></i> Grant badge</button>
+              </form>
+              {% endif %}
+            {% elif u.role in ['lgu_staff', 'dti_da'] %}
+              <span class="text-truncate text-muted">{{ u.division or u.city or ('DTI / DA' if u.role == 'dti_da' else 'LGU') }}</span>
+              <form method="POST" action="{{ url_for('admin.update_subscription', user_id=u.user_id, new_status='active' if u.subscription_status != 'active' else 'inactive') }}" class="d-inline">
+                <button class="au-chip {{ 'ok' if u.subscription_status == 'active' else 'link' }}" type="submit"
+                        title="Click to mark {{ 'inactive' if u.subscription_status == 'active' else 'active' }}">Subscription: {{ u.subscription_status|title }}</button>
+              </form>
+            {% else %}
+              <span class="text-muted">{{ u.city or '—' }}</span>
+            {% endif %}
+          </td>
+          <td><span class="au-status s-{{ u.state }}">{{ {'active': 'Active', 'pending': 'Pending', 'disabled': 'Disabled', 'suspended': 'Suspended', 'rejected': 'Rejected'}[u.state] }}</span></td>
+          <td class="text-end text-nowrap">
+            {% if u.state == 'pending' %}
+            <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.user_id) }}" class="d-inline">
+              <button class="au-icon ok" title="Approve" aria-label="Approve {{ u.full_name }}"><i class="fa-solid fa-check"></i></button>
+            </form>
+            {% endif %}
+            {% if u.user_id != current_user.user_id and u.state != 'pending' %}
+            <form method="POST" action="{{ url_for('admin.toggle_active', user_id=u.user_id) }}" class="d-inline"
+                  onsubmit="return confirm('{{ 'Disable' if u.is_active_flag else 'Enable' }} this account?')">
+              <button class="au-icon {{ 'bad' if u.is_active_flag else 'ok' }}" title="{{ 'Disable' if u.is_active_flag else 'Enable' }}"
+                      aria-label="{{ 'Disable' if u.is_active_flag else 'Enable' }} {{ u.full_name }}"><i class="fa-solid fa-{{ 'ban' if u.is_active_flag else 'rotate-left' }}"></i></button>
+            </form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('admin.reset_password', user_id=u.user_id) }}" class="d-inline" onsubmit="return confirm('Issue a temporary password for {{ u.full_name }}?')">
+              <button class="au-icon" title="Reset password" aria-label="Reset password for {{ u.full_name }}"><i class="fa-solid fa-key"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="au-empty" id="auEmpty" hidden><i class="fa-solid fa-user-slash"></i> No accounts match these filters.</div>
+  </div>
+
+  <div class="au-pager" id="auPager">
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="auPrev" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></button>
+    <span id="auPage"></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="auNext" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></button>
   </div>
 </div>
 
-<div class="table-responsive">
-<table class="table table-hover bg-white align-middle">
-  <thead class="table-light">
-    <tr><th>Name</th><th>Email</th><th>Role</th><th>City</th><th>Status</th><th>Vendor Badge</th><th>Subscription</th><th>Actions</th></tr>
-  </thead>
-  <tbody>
-    {% for u in users %}
-    <tr>
-      <td>{{ u.full_name }}</td>
-      <td>{{ u.email }}</td>
-      <td>
-        {% if u.user_id == current_user.user_id %}
-          {{ u.role.replace('_',' ')|title }}
-        {% else %}
-        <form method="POST" action="{{ url_for('admin.change_role', user_id=u.user_id) }}" class="d-flex gap-1">
-          <select name="role" class="form-select form-select-sm" style="min-width:110px">
-            {% for r, label in [('resident','Resident'),('vendor','Vendor'),('lgu_staff','LGU Staff'),('dti_da','DTI / DA'),('admin','Admin')] %}
-            <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <button class="btn btn-sm btn-outline-primary">Set</button>
+<!-- Add staff account -->
+<div class="modal fade" id="addUser" tabindex="-1" aria-labelledby="addUserTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h6 class="modal-title" id="addUserTitle"><i class="fa-solid fa-user-plus"></i> Add LGU / DTI-DA / Admin Account</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <form method="POST" action="{{ url_for('admin.create_user') }}" class="row g-2">
+          {{ name_fields(compact=true) }}
+          <div class="col-md-3"><input type="email" name="email" class="form-control" placeholder="Email" required></div>
+          <div class="col-md-3">
+            <select name="role" class="form-select" required>
+              <option value="lgu_staff">LGU Staff</option>
+              <option value="dti_da">DTI / DA</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select name="city" class="form-select">
+              <option value="">City (optional)</option>
+              <option>Cebu City</option>
+              <option>Lapu-Lapu City</option>
+            </select>
+          </div>
+          <div class="col-md-6"><input name="org_name" class="form-control" placeholder="Office / Agency"></div>
+          <div class="col-md-6"><input name="division" class="form-control" placeholder="Division (optional)"></div>
+          <div class="col-12"><button class="btn btn-success w-100">Create Account</button></div>
         </form>
-        {% endif %}
-      </td>
-      <td>{{ u.city or '-' }}</td>
-      <td>{% if u.is_active_flag %}<span class="badge badge-verified">Active</span>{% elif u.disabled_at or u.role not in ['lgu_staff', 'dti_da'] %}<span class="badge bg-dark">{{ 'Suspended' if u.vendor_status == 'suspended' else 'Disabled' }}</span>{% elif u.application_status == 'rejected' %}<span class="badge bg-danger">Rejected</span>{% else %}<span class="badge bg-secondary">Pending</span>{% endif %}</td>
-      <td>
-        {% if u.role == 'vendor' %}
-          {% if u.is_verified_vendor %}<span class="badge bg-success">Verified Vendor</span>
-          {% else %}
-          <form method="POST" action="{{ url_for('admin.verify_vendor', user_id=u.user_id) }}">
-            <button class="btn btn-sm btn-outline-success">Grant Badge</button>
-          </form>
-          {% endif %}
-        {% else %}-{% endif %}
-      </td>
-      <td>
-        {% if u.is_lgu_or_agency() %}
-        <form method="POST" action="{{ url_for('admin.update_subscription', user_id=u.user_id, new_status='active' if u.subscription_status != 'active' else 'inactive') }}">
-          <button class="btn btn-sm {{ 'btn-success' if u.subscription_status == 'active' else 'btn-outline-secondary' }}">{{ u.subscription_status|title }}</button>
-        </form>
-        {% else %}-{% endif %}
-      </td>
-      <td>
-        {% if not u.is_active_flag and not u.disabled_at and u.role in ['lgu_staff', 'dti_da'] %}
-        <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.user_id) }}" class="d-inline">
-          <button class="btn btn-sm btn-success">Approve</button>
-        </form>
-        {% endif %}
-        <form method="POST" action="{{ url_for('admin.toggle_active', user_id=u.user_id) }}" class="d-inline">
-          <button class="btn btn-sm btn-outline-danger">{{ 'Disable' if u.is_active_flag else 'Enable' }}</button>
-        </form>
-        <form method="POST" action="{{ url_for('admin.reset_password', user_id=u.user_id) }}" class="d-inline" onsubmit="return confirm('Issue a temporary password for {{ u.full_name }}?')">
-          <button class="btn btn-sm btn-outline-secondary">Reset Password</button>
-        </form>
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+        <div class="small text-muted mt-2">A temporary password is shown after creation. The account is active right away.</div>
+      </div>
+    </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const rows = [...document.querySelectorAll('#auRows tr')];
+  const tabs = [...document.querySelectorAll('.au-tab')];
+  const q = document.getElementById('auSearch'), status = document.getElementById('auStatus');
+  const wrap = document.getElementById('auWrap'), empty = document.getElementById('auEmpty');
+  const range = document.getElementById('auRange'), pageEl = document.getElementById('auPage');
+  const prev = document.getElementById('auPrev'), next = document.getElementById('auNext'), pager = document.getElementById('auPager');
+  const KEY = 'pw-admin-users';
+  const saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');   // keep filters after an action reloads the page
+  let group = saved.group || 'all', page = saved.page || 1, perPage = 10;
+  q.value = saved.q || ''; status.value = saved.status || '';
+
+  // As many rows as fit the screen, so the page never needs scrolling.
+  function fit() {
+    const sample = rows.find((r) => !r.hidden) || rows[0];
+    const rowH = sample ? Math.max(44, sample.getBoundingClientRect().height || 52) : 52;
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    const head = wrap.querySelector('thead').getBoundingClientRect().height || 40;
+    const room = window.innerHeight - top - head - pager.offsetHeight - 62;  // leave the page's bottom padding
+    perPage = Math.max(4, Math.floor(room / rowH));
+  }
+
+  function apply(resetPage) {
+    if (resetPage) page = 1;
+    const term = q.value.trim().toLowerCase(), st = status.value;
+    const match = rows.filter((r) => (group === 'all' || r.dataset.group === group)
+      && (!st || r.dataset.state === st) && (!term || r.dataset.q.includes(term)));
+    const pages = Math.max(1, Math.ceil(match.length / perPage));
+    page = Math.min(Math.max(1, page), pages);
+    const from = (page - 1) * perPage, to = from + perPage;
+    rows.forEach((r) => { r.hidden = true; });
+    match.slice(from, to).forEach((r) => { r.hidden = false; });
+    empty.hidden = match.length > 0;
+    range.textContent = match.length ? `Showing ${from + 1}–${Math.min(to, match.length)} of ${match.length}` : '';
+    pageEl.textContent = `Page ${page} of ${pages}`;
+    prev.disabled = page <= 1; next.disabled = page >= pages;
+    pager.style.visibility = pages > 1 ? 'visible' : 'hidden';
+    tabs.forEach((t) => { const on = t.dataset.group === group; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
+    sessionStorage.setItem(KEY, JSON.stringify({ group, page, q: q.value, status: status.value }));
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => { group = t.dataset.group; apply(true); }));
+  q.addEventListener('input', () => apply(true));
+  status.addEventListener('change', () => apply(true));
+  prev.addEventListener('click', () => { page -= 1; apply(); });
+  next.addEventListener('click', () => { page += 1; apply(); });
+  // Fine-tune: add rows while the page still fits, remove them if it starts to scroll.
+  const overflows = () => document.documentElement.scrollHeight > window.innerHeight;
+  function settle() {
+    for (let i = 0; i < 40 && !overflows(); i += 1) {
+      const shown = rows.filter((r) => !r.hidden).length;
+      if (shown < perPage) break;           // last page / few results: nothing more to add
+      perPage += 1; apply();
+    }
+    for (let i = 0; i < 40 && overflows() && perPage > 3; i += 1) { perPage -= 1; apply(); }
+  }
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { fit(); apply(); settle(); }, 120); });
+  fit(); apply(); settle();
+  if (document.fonts) document.fonts.ready.then(() => { fit(); apply(); settle(); });
+})();
+</script>
 {% endblock %}
