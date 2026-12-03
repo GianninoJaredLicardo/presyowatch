@@ -1,0 +1,79 @@
+{# LGU decision on a price report: pick Approve / Reject / Flag, then the purpose (required). #}
+{% macro review_form(report, next_url, reasons) %}
+{% set rid = report.report_id %}
+<form method="POST" class="rv-form" data-rv>
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <div class="d-flex justify-content-around gap-2">
+    <button type="button" class="btn-approve btn-sm-pw btn-soft" data-decision="verified"
+            data-url="{{ url_for('lgu.verify_report', report_id=rid) }}"><i class="fa-solid fa-check"></i> Approve</button>
+    <button type="button" class="btn-red btn-sm-pw btn-soft" data-decision="rejected"
+            data-url="{{ url_for('lgu.reject_report', report_id=rid) }}"><i class="fa-solid fa-xmark"></i> Reject</button>
+    <button type="button" class="btn-flag btn-sm-pw btn-soft" data-decision="flagged"
+            data-url="{{ url_for('lgu.flag_report', report_id=rid) }}"><i class="fa-solid fa-flag"></i> Flag</button>
+  </div>
+  <div class="rv-panel" hidden>
+    <label class="form-label mb-1" for="rvReason{{ rid }}">Purpose of this decision <span class="text-danger">*</span></label>
+    <select class="input-pw mb-2" name="reason" id="rvReason{{ rid }}" required>
+      <option value="" selected disabled>Choose the purpose</option>
+      {% for decision, list in reasons.items() %}
+        {% for r in list %}<option value="{{ r }}" data-for="{{ decision }}">{{ r }}</option>{% endfor %}
+      {% endfor %}
+      <option value="other">Other (write it below)</option>
+    </select>
+    <textarea class="input-pw mb-2" name="notes" rows="2" maxlength="500" placeholder="Notes (optional)"></textarea>
+    <div class="d-flex gap-2 justify-content-end">
+      <button type="button" class="btn-pale btn-sm-pw" data-rv-cancel>Cancel</button>
+      <button type="submit" class="btn-pw btn-sm-pw" data-rv-submit>Confirm</button>
+    </div>
+  </div>
+</form>
+{% endmacro %}
+
+{% macro review_script() %}
+<script>
+(() => {
+  const LABEL = { verified: 'Approve report', rejected: 'Reject report', flagged: 'Flag report' };
+  document.querySelectorAll('form[data-rv]').forEach((form) => {
+    const panel = form.querySelector('.rv-panel'), select = form.querySelector('select[name=reason]');
+    const notes = form.querySelector('textarea'), submit = form.querySelector('[data-rv-submit]');
+    const buttons = form.querySelectorAll('[data-decision]');
+    let decision = null;
+    buttons.forEach((b) => b.addEventListener('click', () => {
+      decision = b.dataset.decision;
+      form.action = b.dataset.url;
+      buttons.forEach((x) => x.classList.toggle('rv-on', x === b));
+      [...select.options].forEach((o) => { if (o.dataset.for) o.hidden = o.disabled = o.dataset.for !== decision; });
+      select.value = '';
+      notes.required = false;
+      notes.placeholder = 'Notes (optional)';
+      submit.textContent = LABEL[decision];
+      submit.className = 'btn-sm-pw ' + ({ verified: 'btn-pw', rejected: 'btn-red', flagged: 'btn-flag' })[decision];
+      panel.hidden = false;
+      select.focus();
+    }));
+    select.addEventListener('change', () => {
+      const other = select.value === 'other';
+      notes.required = other;
+      notes.placeholder = other ? 'Write the purpose of this decision (required)' : 'Notes (optional)';
+      if (other) notes.focus();
+    });
+    form.querySelector('[data-rv-cancel]').addEventListener('click', () => {
+      panel.hidden = true; decision = null;
+      buttons.forEach((x) => x.classList.remove('rv-on'));
+    });
+    form.addEventListener('submit', (e) => {
+      if (!decision) { e.preventDefault(); return; }
+      submit.disabled = true; submit.innerHTML = '<span class="notif-spin"></span> Saving…';
+    });
+  });
+})();
+</script>
+{% endmacro %}
+
+{% macro history_line(report) %}
+{% if report.review_reason and report.status != 'pending' %}
+<div class="rv-last {{ report.status }}"><i class="fa-solid fa-{{ {'verified': 'circle-check', 'rejected': 'circle-xmark', 'flagged': 'flag'}.get(report.status, 'circle-info') }}"></i>
+  <span><b>Purpose:</b> {{ report.review_reason if report.review_reason != 'Other' else (report.verification_notes or 'Other') }}
+  {% if report.verification_notes and report.review_reason != 'Other' %}<small class="d-block">{{ report.verification_notes }}</small>{% endif %}</span></div>
+{% endif %}
+{% endmacro %}

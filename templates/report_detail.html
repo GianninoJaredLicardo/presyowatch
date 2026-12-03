@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import status_pill %}
+{% from "_review.html" import review_form, review_script, history_line with context %}
 {% block title %}Report #{{ report.report_id }} — PresyoWatch{% endblock %}
 {% block content %}
 <h4 class="page-title">Report #{{ report.report_id }}</h4>
@@ -16,21 +17,32 @@
   {% if report.spike_percent is not none %}
   <div class="row-line"><span class="text-muted">Deviation</span><span class="{{ 'text-danger fw-bold' if report.is_spike }}">{{ report.spike_percent }}% vs. baseline</span></div>
   {% endif %}
-  {% if report.verification_notes %}<div class="row-line"><span class="text-muted">Notes</span><span>{{ report.verification_notes }}</span></div>{% endif %}
+  {% if report.review_reason %}<div class="row-line"><span class="text-muted">Purpose</span><span class="text-end">{{ report.review_reason if report.review_reason != 'Other' else 'Other' }}</span></div>{% endif %}
+  {% if report.verification_notes %}<div class="row-line"><span class="text-muted">Notes</span><span class="text-end">{{ report.verification_notes }}</span></div>{% endif %}
   {% if report.photo_path %}
     <img src="{{ file_url(report.photo_path, 'uploads/') }}" class="img-fluid rounded mt-3" style="max-height:300px" alt="Report photo">
   {% endif %}
 </div>
 
-<form method="POST" class="pw-card">
-  <input type="hidden" name="next" value="/lgu/reports/{{ report.report_id }}">
-  <textarea class="input-pw mb-2" name="notes" placeholder="Verification notes...">{{ report.verification_notes or '' }}</textarea>
-  <div class="d-flex justify-content-around">
-    <button class="btn-approve btn-soft btn-sm-pw" formaction="{{ url_for('lgu.verify_report', report_id=report.report_id) }}">Approve</button>
-    <button class="btn-red btn-soft btn-sm-pw" formaction="{{ url_for('lgu.reject_report', report_id=report.report_id) }}">Reject</button>
-    <button class="btn-flag btn-soft btn-sm-pw" formaction="{{ url_for('lgu.flag_report', report_id=report.report_id) }}">Flag</button>
+<div class="pw-card">
+  <div class="fw-semibold mb-2">{{ 'Change decision' if report.status != 'pending' else 'Decision' }}</div>
+  {{ review_form(report, '/lgu/reports/' ~ report.report_id, review_reasons) }}
+</div>
+
+<h5 class="page-title sm">Decision History</h5>
+<div class="pw-card tint">
+  {% for h in history %}
+  <div class="rv-hist {{ h.action }}">
+    <span class="rv-dot"></span>
+    <div>
+      <div class="d-flex justify-content-between gap-2"><b>{{ h.label }}</b><small class="text-muted text-nowrap">Ref {{ h.ref }}</small></div>
+      <div class="small">Purpose: {{ h.reason if h.reason != 'Other' else (h.note or 'Other') }}</div>
+      {% if h.note and h.reason != 'Other' %}<div class="small text-muted">Note: {{ h.note }}</div>{% endif %}
+      <div class="small text-muted">{{ h.at|localtime('%b %d, %Y · %I:%M %p') if h.at else '' }} · by {{ h.by_name }}</div>
+    </div>
   </div>
-</form>
+  {% else %}<div class="text-muted small">No decisions yet. Approving, rejecting or flagging this report is recorded here with its purpose.</div>{% endfor %}
+</div>
 
 <h5 class="page-title sm">Alert History</h5>
 <div class="pw-card tint">
@@ -43,3 +55,5 @@
 </div>
 <a class="btn-pale btn-block" href="{{ url_for('lgu.verification_queue') }}">&larr; Back to queue</a>
 {% endblock %}
+
+{% block scripts %}{{ review_script() }}{% endblock %}

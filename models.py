@@ -269,6 +269,10 @@ class PriceReport(Model):
         "created_at": datetime.utcnow,
         "verification_notes": None,
         "vendor_name": None,
+        "review_reason": None,           # purpose of the LGU's latest decision (approve / reject / flag)
+        # Every LGU decision on this report, oldest first:
+        # {"action", "reason", "note", "by", "by_name", "at" (ISO time, UTC)}
+        "review_history": list,
     }
     date_fields = ("report_date",)
 
