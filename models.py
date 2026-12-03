@@ -60,6 +60,10 @@ class Model:
     @classmethod
     def _from_snapshot(cls, snap):
         data = snap.to_dict()
+        # Ignore fields this version doesn't know (e.g. left by an older/newer deploy) instead of
+        # failing to load the document, which would break every page that reads it.
+        known = cls.defaults.keys() | {cls.id_field}
+        data = {k: v for k, v in data.items() if k in known}
         for name in cls.date_fields:
             if isinstance(data.get(name), str):
                 data[name] = date.fromisoformat(data[name])
