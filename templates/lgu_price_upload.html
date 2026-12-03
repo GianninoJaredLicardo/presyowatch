@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Upload Market Prices — PresyoWatch{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mt-3 mb-1 gap-2">
+  <h4 class="page-title mb-0"><i class="fa-solid fa-file-arrow-up"></i> Upload Market Prices</h4>
+  <a href="{{ url_for('lgu.dashboard') }}" class="btn-pw-outline btn-sm-pw">Back to Dashboard</a>
+</div>
+<p class="small text-muted mb-3">Upload your price-monitoring sheet. Every price becomes an LGU-verified price and shows up right away in
+  price trends, price search, comparisons and the DTI monitor.</p>
+
+{% if last %}
+<!-- Result of the last upload -->
+<div class="pw-card white pu-result">
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <i class="fa-solid fa-file-circle-check text-success"></i><b class="text-truncate">{{ last.file }}</b>
+  </div>
+  <div class="pu-stats">
+    <div class="ok"><b>{{ last.saved }}</b><small>price{{ 's' if last.saved != 1 }} added</small></div>
+    <div class="{{ 'bad' if last.spike_count else '' }}"><b>{{ last.spike_count }}</b><small>price spike{{ 's' if last.spike_count != 1 }}</small></div>
+    <div><b>{{ last.duplicates }}</b><small>already on file</small></div>
+    <div class="{{ 'warn' if last.problem_count else '' }}"><b>{{ last.problem_count }}</b><small>not used</small></div>
+  </div>
+  {% if last.spikes %}
+  <div class="pu-list bad"><b><i class="fa-solid fa-triangle-exclamation"></i> Spike alerts created</b>
+    <ul>{% for s in last.spikes %}<li>{{ s }}</li>{% endfor %}</ul>
+    <a class="small fw-semibold" href="{{ url_for('lgu.dashboard') }}">Review on the dashboard →</a></div>
+  {% endif %}
+  {% if last.problems %}
+  <details class="pu-list warn" {{ 'open' if not last.saved }}><summary><b><i class="fa-solid fa-circle-info"></i> Rows not used ({{ last.problem_count }})</b></summary>
+    <ul>{% for p in last.problems %}<li>{{ p }}</li>{% endfor %}
+      {% if last.problem_count > last.problems|length %}<li>and {{ last.problem_count - last.problems|length }} more</li>{% endif %}</ul>
+    <small class="text-muted">Commodity names must match a registered commodity (English or Filipino name). New commodities can be added on
+      <a href="{{ url_for('lgu.srp_management') }}">SRP Baselines</a>.</small></details>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Upload -->
+<form method="POST" action="{{ url_for('lgu.upload_prices') }}" enctype="multipart/form-data" class="pw-card white srp-upload" id="puForm">
+  <div class="d-flex align-items-start gap-3">
+    <span class="srp-upload-icon"><i class="fa-solid fa-file-excel"></i></span>
+    <div class="flex-fill min-w-0">
+      <b class="d-block">Price-monitoring sheet (Excel or CSV)</b>
+      <small class="text-muted">Needs a <b>Commodity</b> column and a <b>Price</b> column. <b>Market</b> and <b>Date</b> columns are optional —
+        rows without them use the choices below.</small>
+    </div>
+  </div>
+  <label class="srp-drop" for="puFile" id="puDrop">
+    <i class="fa-solid fa-cloud-arrow-up"></i>
+    <span id="puDropText"><b>Choose a file</b> or drag it here</span>
+    <small>.xlsx or .csv</small>
+    <input type="file" id="puFile" name="price_file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
+  </label>
+  <div class="row g-2 mb-2">
+    <div class="col-7">
+      <label class="small text-muted ms-1 mb-1" for="puMarket">Market (if the file has none)</label>
+      <select class="input-pw" id="puMarket" name="market_id">
+        <option value="">Use the file's column</option>
+        {% for m in markets %}<option value="{{ m.market_id }}" {{ 'selected' if markets|length == 1 }}>{{ m.market_name }}{% if m.city %} · {{ m.city }}{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-5">
+      <label class="small text-muted ms-1 mb-1" for="puDate">Monitoring date</label>
+      <input class="input-pw" type="date" id="puDate" name="price_date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}">
+    </div>
+  </div>
+  {% if markets|length < all_markets %}
+  <div class="small-note mb-2"><i class="fa-solid fa-circle-info"></i> Your plan covers {{ markets|length }} of {{ all_markets }} markets.
+    Prices for other markets are skipped. <a href="{{ url_for('lgu.subscription') }}#comparePlans">Upgrade</a></div>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <a class="small fw-semibold" href="{{ url_for('lgu.price_template') }}"><i class="fa-solid fa-download"></i> Download blank sheet (CSV)</a>
+    <button class="btn-pw btn-sm-pw" type="submit" id="puBtn" disabled><i class="fa-solid fa-upload"></i> Upload prices</button>
+  </div>
+</form>
+
+<details class="pw-card white pu-help">
+  <summary><i class="fa-solid fa-table"></i> Example sheet</summary>
+  <div class="table-responsive mt-2">
+    <table class="table table-sm mb-1 pu-example">
+      <thead><tr><th>Commodity</th><th>Market</th><th>Date</th><th class="text-end">Price</th></tr></thead>
+      <tbody>
+        <tr><td>Red Onion</td><td>Carbon Public Market</td><td>2026-12-03</td><td class="text-end">130</td></tr>
+        <tr><td>Bigas (Well-milled)</td><td>Carbon</td><td>12/03/2026</td><td class="text-end">₱48.00</td></tr>
+        <tr><td>Galunggong</td><td></td><td></td><td class="text-end">220</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <small class="text-muted">English or Filipino names both work. A short market name like “Carbon” is enough. Blank prices are skipped,
+    and uploading the same sheet twice doesn't add the prices twice.</small>
+</details>
+
+<!-- Recently uploaded -->
+<div class="pw-card white mt-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0"><i class="fa-solid fa-list"></i> Recently uploaded prices</h6>
+    <small class="text-muted">{{ recent|length }} shown</small>
+  </div>
+  {% if recent %}
+  <div class="table-responsive">
+    <table class="table table-sm srp-table mb-0">
+      <thead><tr><th>Commodity</th><th>Market</th><th class="text-end">Price</th><th class="text-end">Date</th></tr></thead>
+      <tbody>
+        {% for r in recent %}
+        {% set p = products.get(r.product_id) %}{% set m = market_index.get(r.market_id) %}
+        <tr class="{{ 'is-new' if r.report_id in new_ids }}">
+          <td><span class="fw-semibold">{{ p.product_name if p else r.commodity_name }}</span>
+            {% if r.report_id in new_ids %}<small class="srp-new-tag ms-1">New</small>{% endif %}
+            {% if r.is_spike %}<small class="d-block text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation"></i> +{{ '%.0f'|format(r.spike_percent or 0) }}% spike</small>{% endif %}</td>
+          <td class="small text-muted">{{ m.market_name if m else r.market_name }}</td>
+          <td class="text-end fw-bold text-nowrap">₱{{ '%.2f'|format(r.price|float) }}<small class="d-block text-muted fw-normal">/{{ p.unit if p else 'unit' }}</small></td>
+          <td class="text-end small text-muted text-nowrap">{{ r.report_date.strftime('%b %d, %Y') if r.report_date else '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-muted small">No prices uploaded yet. Download the blank sheet, fill in today's prices, and upload it.</div>
+  {% endif %}
+</div>
+
+{% if logs %}
+<div class="pw-card white mt-3">
+  <h6 class="mb-3"><i class="fa-solid fa-clock-rotate-left"></i> Upload history</h6>
+  <ul class="list-unstyled mb-0">
+    {% for log in logs %}
+    <li class="mb-2 pb-2 border-bottom">
+      <div class="small fw-semibold">{{ log.detail }}</div>
+      <div class="small text-muted">{{ log.created_at|localtime('%b %d, %Y - %I:%M %p') }} by {{ log.user_name }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const file = document.getElementById('puFile'), drop = document.getElementById('puDrop');
+  const text = document.getElementById('puDropText'), btn = document.getElementById('puBtn');
+  const chosen = () => {
+    const f = file.files[0];
+    btn.disabled = !f;
+    drop.classList.toggle('has-file', !!f);
+    text.innerHTML = f ? '<i class="fa-solid fa-file-circle-check"></i> <b></b>' : '<b>Choose a file</b> or drag it here';
+    if (f) text.querySelector('b').textContent = f.name;
+  };
+  file.addEventListener('change', chosen);
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
+  drop.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; chosen(); } });
+  document.getElementById('puForm').addEventListener('submit', () => {
+    btn.disabled = true; btn.innerHTML = '<span class="notif-spin"></span> Uploading…';
+  });
+})();
+</script>
+{% endblock %}

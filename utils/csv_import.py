@@ -60,8 +60,17 @@ _ROLE_KEYWORDS = {
     "low_level": {
         "reorder": 5, "minimum": 2, "min": 2, "threshold": 4, "alert": 2,
     },
+    # Optional columns of an LGU price-monitoring sheet (ignored by listing imports).
+    "market": {
+        "market": 5, "markets": 5, "palengke": 5, "merkado": 5, "location": 3, "site": 2, "outlet": 2,
+        "price": -8, "presyo": -8, "srp": -8, "cost": -8, "date": -8, "name": -2,
+    },
+    "date": {
+        "date": 5, "petsa": 5, "day": 3, "monitored": 2, "observed": 2, "asof": 3,
+        "price": -8, "srp": -8, "updated": -1,
+    },
 }
-_ROLE_ORDER = ("name", "price", "category", "unit", "stock", "low_level")
+_ROLE_ORDER = ("name", "price", "category", "unit", "stock", "low_level", "market", "date")
 
 
 def _decode(raw):
@@ -246,6 +255,8 @@ def _infer_by_content(data, cols, header):
             h_scores = _role_scores(header[i]) if i < len(header) else {}
             if h_scores.get("name", 0) < 0 and len(h_scores) == 1:
                 continue
+            if h_scores.get("market", 0) > 0 or h_scores.get("date", 0) > 0:
+                continue
             score = p["distinct"] * 2 + min(p["avg_len"], 30) / 10 + p["filled"]
             if score > best_score:
                 best, best_score = i, score
@@ -259,7 +270,7 @@ def _infer_by_content(data, cols, header):
             if i in used or p["numeric"] < 0.6 or p.get("positive", 0) < 0.5:
                 continue
             h = _role_scores(header[i]) if i < len(header) else {}
-            if h.get("stock", 0) > 0 or h.get("low_level", 0) > 0:
+            if h.get("stock", 0) > 0 or h.get("low_level", 0) > 0 or h.get("market", 0) > 0 or h.get("date", 0) > 0:
                 continue
             # Prices tend to have centavos / peso signs; quantities and codes tend to be whole numbers.
             score = 1 + p["decimals"] * 2 + p["currency"] * 3 + (0.5 if p["median"] >= 5 else 0) - (1 if p["distinct"] > 0.98 and p["decimals"] == 0 and p["median"] > 1000 else 0)
@@ -414,6 +425,8 @@ def _parse_rows(rows, default_category="General"):
             "price": round(price, 2),
             "unit": unit.lower()[:20] if unit != "L" else unit,
             "stock_status": parse_stock(cell(row, "stock"), cell(row, "low_level")),
+            "market": cell(row, "market").strip()[:120],
+            "date": cell(row, "date").strip()[:40],
         })
 
     if not out:

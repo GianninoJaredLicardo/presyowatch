@@ -24,7 +24,7 @@ NAV = {
         ("Profile", "user", "vendor.profile", ("auth.edit_account", "auth.change_password")),
     ],
     "lgu": [
-        ("Home", "house", "lgu.dashboard", ()),
+        ("Home", "house", "lgu.dashboard", ("lgu.price_upload", "lgu.srp_management")),
         ("Verify", "circle-check", "lgu.verification_queue", ("lgu.report_detail",)),
         ("Stats", "chart-column", "lgu.stats", ()),
         ("Plan", "file-invoice", "lgu.subscription", ()),

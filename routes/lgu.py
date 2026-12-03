@@ -337,6 +337,96 @@ def srp_template():
                     headers={"Content-Disposition": f"attachment; filename=presyowatch-srp-baseline-{date.today():%Y-%m-%d}.csv"})
 
 
+# ---- market prices from Excel / CSV ------------------------------------------
+def _upload_markets():
+    covered = plans.allowed_market_ids()
+    return [m for m in sorted(Market.all(), key=lambda m: m.market_name.lower())
+            if covered is None or m.market_id in covered]
+
+
+@bp.route("/prices")
+@lgu_only
+def price_upload():
+    from flask import session
+    from utils.price_import import SOURCE
+    last = session.pop("price_upload", None)
+    new_ids = set(last["ids"]) if last else set()
+    recent = sorted((r for r in PriceReport.find(vendor_name=SOURCE)), key=lambda r: (r.created_at, r.report_id), reverse=True)[:60]
+    products, markets = Product.index(), Market.index()
+    logs = sorted(AuditLog.find(action="prices_uploaded"), key=lambda l: l.created_at, reverse=True)[:8]
+    return render_template("lgu_price_upload.html", markets=_upload_markets(), all_markets=Market.count(),
+                           recent=recent, products=products, market_index=markets, last=last, new_ids=new_ids,
+                           logs=logs, today=date.today())
+
+
+@bp.route("/prices/upload", methods=["POST"])
+@lgu_only
+def upload_prices():
+    from flask import session
+    from utils.price_import import apply_price_file
+    back = url_for("lgu.price_upload")
+    file = request.files.get("price_file")
+    if not file or not file.filename:
+        flash("Please choose an Excel or CSV file.", "danger")
+        return redirect(back)
+    if not file.filename.lower().endswith((".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".xls")):
+        flash(f"\"{file.filename}\" isn't supported. Please upload an Excel (.xlsx) or CSV file.", "danger")
+        return redirect(back)
+    market_id = request.form.get("market_id", type=int)
+    try:
+        day = datetime.strptime(request.form.get("price_date") or "", "%Y-%m-%d").date()
+    except ValueError:
+        day = date.today()
+    if day > date.today():
+        flash("The monitoring date can't be in the future.", "danger")
+        return redirect(back)
+    try:
+        result = apply_price_file(file.stream.read(), file.filename, current_user, default_market_id=market_id,
+                                  default_date=day, allowed_markets=plans.allowed_market_ids())
+    except ValueError as e:
+        flash(f"Couldn't import \"{file.filename}\". {e}", "danger")
+        return redirect(back)
+    except Exception:
+        current_app.logger.exception("Price upload failed")
+        flash(f"Couldn't read \"{file.filename}\". Please check the file and try again.", "danger")
+        return redirect(back)
+
+    n, spikes, dup, problems = len(result["saved"]), result["spikes"], result["duplicates"], result["problems"]
+    log_action(current_user, "prices_uploaded",
+               f"{file.filename}: {n} price{'s' if n != 1 else ''} added, {len(spikes)} spike{'s' if len(spikes) != 1 else ''}, "
+               f"{dup} already on file, {len(problems)} not used")
+    if spikes:
+        notify_role("lgu_staff", f"{len(spikes)} price spike{'s' if len(spikes) != 1 else ''} in uploaded prices",
+                    "; ".join(spikes[:3]) + ("…" if len(spikes) > 3 else ""), link="/lgu/dashboard",
+                    icon="triangle-exclamation", tone="bad")
+    session["price_upload"] = {
+        "file": file.filename[:80], "saved": n, "duplicates": dup, "spikes": spikes[:10], "spike_count": len(spikes),
+        "problems": [p[:140] for p in problems[:12]], "problem_count": len(problems),
+        "ids": [x["id"] for x in result["saved"][:60]],
+    }
+    if n:
+        flash(f"{n} price{'s' if n != 1 else ''} from \"{file.filename}\" are now live in PresyoWatch.", "success")
+    elif dup:
+        flash(f"Nothing new: every price in \"{file.filename}\" is already on file.", "info")
+    else:
+        flash(f"No prices could be added from \"{file.filename}\". See the details below.", "warning")
+    return redirect(back)
+
+
+@bp.route("/prices/template.csv")
+@lgu_only
+def price_template():
+    """Blank price-monitoring sheet: every registered commodity, ready for prices."""
+    import csv as _csv
+    out = io.StringIO()
+    w = _csv.writer(out)
+    w.writerow(["Commodity", "Category", "Unit", "Market", "Date", "Price"])
+    for p in sorted(Product.all(), key=lambda p: ((p.category or "").lower(), p.product_name.lower())):
+        w.writerow([p.product_name, p.category or "", p.unit or "", "", "", ""])
+    return Response("﻿" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=presyowatch-market-prices-{date.today():%Y-%m-%d}.csv"})
+
+
 # ---- flagged vendors --------------------------------------------------------
 @bp.route("/flagged-vendors")
 @lgu_only

@@ -90,6 +90,13 @@
 </div>
 {{ compare_cta("Every vendor's price per commodity, ranked", '') }}
 
+<!-- Upload market prices -->
+<a class="pu-cta" href="{{ url_for('lgu.price_upload') }}">
+  <span class="pu-cta-ic"><i class="fa-solid fa-file-arrow-up"></i></span>
+  <span class="flex-fill min-w-0"><b>Upload market prices</b><small>Excel or CSV price-monitoring sheet — goes live right away</small></span>
+  <i class="fa-solid fa-chevron-right"></i>
+</a>
+
 <!-- DTI SRP Management Button -->
 <div class="mt-2 mb-3">
   <a href="{{ url_for('lgu.srp_management') }}" class="btn-pw-outline w-100" style="padding: 12px; border-radius: 12px; font-weight: 600; display: block; text-decoration: none; text-align: center; color: #0D5C36; border: 2px solid #0D5C36;">
