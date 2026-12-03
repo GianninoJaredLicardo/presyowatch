@@ -121,25 +121,6 @@ def create_user():
     return redirect(url_for("admin.users"))
 
 
-@bp.route("/users/<int:user_id>/role", methods=["POST"])
-@login_required
-@admin_required
-def change_role(user_id):
-    new_role = request.form.get("role")
-    if new_role not in ROLES:
-        abort(400)
-    user = User.get_or_404(user_id)
-    if user.user_id == current_user.user_id:
-        flash("You cannot change your own role.", "danger")
-        return redirect(url_for("admin.users"))
-    old_role = user.role
-    user.role = new_role
-    user.save()
-    log_action(current_user, "change_role", f"{user.email}: {old_role} -> {new_role}")
-    flash(f"{user.full_name} is now {new_role.replace('_', ' ').title()}.", "success")
-    return redirect(url_for("admin.users"))
-
-
 def _is_pending_application(user):
     # Older sign-ups have no application_status; an inactive staff account without one is still pending.
     return user.role in ("lgu_staff", "dti_da") and not user.is_active_flag and         user.application_status in ("pending", None)

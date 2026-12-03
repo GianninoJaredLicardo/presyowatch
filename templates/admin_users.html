@@ -51,18 +51,9 @@
             </div>
           </td>
           <td>
-            {% if u.user_id == current_user.user_id %}
-              <span class="au-role">{{ u.role.replace('_',' ')|title }} (you)</span>
-            {% else %}
-            <form method="POST" action="{{ url_for('admin.change_role', user_id=u.user_id) }}">
-              <select name="role" class="form-select form-select-sm au-role-select" aria-label="Role of {{ u.full_name }}"
-                      onchange="if (confirm('Change this account\'s role?')) this.form.submit(); else this.value = this.dataset.was" data-was="{{ u.role }}">
-                {% for r, label in [('resident','Consumer'),('vendor','Vendor'),('lgu_staff','LGU Staff'),('dti_da','DTI / DA'),('admin','Admin')] %}
-                <option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ label }}</option>
-                {% endfor %}
-              </select>
-            </form>
-            {% endif %}
+            {% set rl = {'resident': ('Consumer', 'user'), 'vendor': ('Vendor', 'store'), 'lgu_staff': ('LGU Staff', 'landmark'),
+                         'dti_da': ('DTI / DA', 'scale-balanced'), 'admin': ('Admin', 'user-shield')}.get(u.role, (u.role|title, 'user')) %}
+            <span class="au-role g-{{ u.group }}"><i class="fa-solid fa-{{ rl[1] }}"></i> {{ rl[0] }}{% if u.user_id == current_user.user_id %} (you){% endif %}</span>
           </td>
           <td class="au-details">
             {% if u.role == 'vendor' %}

@@ -1678,8 +1678,12 @@ select.input-pw:disabled { opacity: .6; cursor: not-allowed; }
 .au-av { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-weight: 800; font-size: .85rem; color: #fff; background: #7d8778; }
 .au-av.g-residents { background: #3b82c4; } .au-av.g-vendors { background: var(--primary); } .au-av.g-lgu { background: #b7791f; }
 .au-av.g-dti { background: #1d4e7c; } .au-av.g-admins { background: #6b3fa0; }
-.au-role { font-size: .8rem; color: var(--muted); }
-.au-role-select { font-size: .78rem; border-radius: 8px; padding-top: 2px; padding-bottom: 2px; max-width: 130px; }
+.au-role { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.au-role i { font-size: .72rem; }
+.au-role.g-residents { background: #e8f1fa; color: #2c6aa3; } .au-role.g-vendors { background: #e6f3ea; color: var(--primary); }
+.au-role.g-lgu { background: #fbf1e1; color: #93600f; } .au-role.g-dti { background: #e5edf6; color: #1d4e7c; }
+.au-role.g-admins { background: #f0e9f8; color: #5a3388; }
 .au-details { display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; }
 .au-details > span:first-child { min-width: 0; }
 td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
