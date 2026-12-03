@@ -94,8 +94,8 @@ def process_new_report(report, threshold_percent, window_days):
     return is_spike
 
 
-def create_report(user_id, product_id, market_id, price, report_date, photo_path=None, vendor_name=None):
-    report = PriceReport(
+def create_report(user_id, product_id, market_id, price, report_date, photo_path=None, vendor_name=None, **extra):
+    report = PriceReport(**extra,
         user_id=user_id,
         product_id=product_id,
         market_id=market_id,

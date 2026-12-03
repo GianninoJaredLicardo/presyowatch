@@ -211,6 +211,7 @@ def report_price():
         _, is_spike = create_report(
             current_user.user_id, product.product_id, market.market_id, price,
             report_date, photo_path, vendor.business_name or vendor.full_name,
+            vendor_id=vendor.user_id, listing_id=listing.listing_id,
         )
         # Let the vendor know a shopper reported a price for their item (the shopper stays anonymous).
         notify(vendor.user_id, f"Price reported for {listing.name}",

@@ -104,33 +104,7 @@ def verification_queue():
         for r in reports
         if r.product_id in products and r.market_id in markets and users.get(r.user_id)
     ]
-    return render_template("verification_queue.html", rows=rows, status=status, review_reasons=REVIEW_REASONS)
-
-
-# Purpose of each LGU decision on a price report: one must be chosen ("other" needs a written note).
-REVIEW_REASONS = {
-    "verified": ("Matches the vendor's posted price", "Confirmed by on-site market inspection",
-                 "Within the DTI SRP / normal market range", "Confirmed with the vendor"),
-    "rejected": ("Price doesn't match what the vendor charges", "Duplicate report",
-                 "Wrong commodity or market", "Couldn't be confirmed on-site"),
-    "flagged": ("Price is above the DTI SRP", "Sudden price spike, needs inspection",
-                "Possible overpricing / price gouging", "Conflicting reports for this item"),
-}
-REVIEW_LABELS = {"verified": "Approved", "rejected": "Rejected", "flagged": "Flagged"}
-
-
-def review_history(report):
-    """The report's decision history, newest first, with times as datetimes."""
-    out = []
-    for i, h in enumerate(report.review_history or [], start=1):
-        h = dict(h)
-        try:
-            h["at"] = datetime.fromisoformat(h.get("at") or "")
-        except (TypeError, ValueError):
-            h["at"] = None
-        h["label"], h["ref"] = REVIEW_LABELS.get(h.get("action"), (h.get("action") or "").title()), f"R{report.report_id}-{i}"
-        out.append(h)
-    return out[::-1]
+    return render_template("verification_queue.html", rows=rows, status=status)
 
 
 @bp.route("/reports/<int:report_id>")
@@ -140,8 +114,7 @@ def report_detail(report_id):
     return render_template(
         "report_detail.html", report=report, product=Product.get_or_404(report.product_id),
         market=Market.get_or_404(report.market_id), reporter=User.get_or_404(report.user_id),
-        alerts=Alert.find(report_id=report_id), history=review_history(report),
-        review_reasons=REVIEW_REASONS,
+        alerts=Alert.find(report_id=report_id),
     )
 
 
@@ -156,48 +129,90 @@ def _notify_report_reviewed(report, status):
         "rejected": ("Your price report was rejected", "circle-xmark", "bad"),
         "flagged": ("Your price report was flagged for follow-up", "flag", "warn"),
     }[status]
-    other = report.review_reason == "Other"
-    reason = report.verification_notes if other else report.review_reason
-    message = f"{item}. Reason: {reason.rstrip('.')}." if reason else f"{item}."
-    if report.verification_notes and not other:
-        message += f" LGU note: {report.verification_notes}"
+    message = f"{item}." + (f" LGU note: {report.verification_notes}" if report.verification_notes else "")
     link = url_for("resident.dashboard") if reporter.role == "resident" else url_for("vendor.prices")
     notify(reporter.user_id, title, message, link=link, icon=icon, tone=tone)
 
 
+def _report_target(report):
+    """The vendor and listing a price report is about. Older reports only stored the store name."""
+    vendor = User.get(report.vendor_id) if report.vendor_id else None
+    if vendor is None and report.vendor_name:
+        name = report.vendor_name.strip().lower()
+        vendor = next((v for v in User.find(role="vendor")
+                       if name in ((v.business_name or "").strip().lower(), (v.full_name or "").strip().lower())
+                       and (not v.market_id or v.market_id == report.market_id)), None)
+    if vendor is None or vendor.role != "vendor":
+        return None, None
+    listing = Listing.get(report.listing_id) if report.listing_id else None
+    if listing is None or listing.vendor_id != vendor.user_id:
+        listing = next((l for l in Listing.find(vendor_id=vendor.user_id) if l.product_id == report.product_id), None)
+    return vendor, listing
+
+
+def _srp_text(product_id):
+    srp = max(DtiSrp.find(product_id=product_id), key=lambda s: (s.bulletin_date, s.srp_id), default=None) if product_id else None
+    return f" (DTI SRP ₱{float(srp.srp_price):,.2f})" if srp else ""
+
+
+def _act_on_vendor(report, status, note):
+    """What an LGU decision on a shopper's report does to the vendor. Returns a short summary, or None."""
+    vendor, listing = _report_target(report)
+    if vendor is None:
+        return None
+    product = Product.get(report.product_id)
+    item = listing.name if listing else (product.product_name if product else "an item")
+    price = f"₱{float(report.price):,.2f}"
+    lgu_note = f" LGU note: {note}" if note else ""
+    link = url_for("vendor.listing_form", listing_id=listing.listing_id) if listing else "/vendor/listings"
+    now = datetime.utcnow()
+
+    if status == "verified":  # report confirmed: formal price warning
+        warning = (f"A shopper's report on your price for {item}, {price}, was verified by your LGU{_srp_text(report.product_id)}. "
+                   "Please review and adjust your price." + lgu_note)
+        if listing:
+            listing.lgu_warning, listing.lgu_warned_at = warning, now
+            listing.save()
+        notify(vendor.user_id, "Price warning from your LGU", warning, link=link, icon="triangle-exclamation", tone="bad")
+        action = f"Warning sent to {vendor.business_name or vendor.full_name}"
+        log_action(current_user, "vendor_warned", f"{vendor.business_name or vendor.full_name} · {item} {price} (report #{report.report_id})")
+    elif status == "flagged":  # overpricing: the item is publicly flagged
+        if listing:
+            listing.is_price_flagged = True
+            listing.price_flag_reason = f"{item} at {price} is above the standard price" + (f". LGU note: {note}" if note else "")
+            listing.price_flagged_at = now
+            listing.save()
+        notify(vendor.user_id, f"{item} was flagged for overpricing",
+               f"Your LGU flagged your price for {item}, {price}, after a shopper's report{_srp_text(report.product_id)}. "
+               + ("Shoppers now see an overpricing notice on this item. " if listing else "")
+               + "Lower the price, then ask your LGU to remove the flag." + lgu_note,
+               link=link, icon="flag", tone="bad")
+        action = f"{item} flagged for overpricing on {vendor.business_name or vendor.full_name}'s stall"
+        log_action(current_user, "listing_flagged", f"{vendor.business_name or vendor.full_name} · {item} {price} (report #{report.report_id})")
+    else:  # rejected: no action, just let the vendor know
+        notify(vendor.user_id, f"Report on {item} dismissed",
+               f"Your LGU reviewed a shopper's report on your price for {item} ({price}) and dismissed it. No action needed." + lgu_note,
+               link="/vendor/listings", icon="circle-check", tone="good")
+        action = f"{vendor.business_name or vendor.full_name} notified, no action taken"
+    return action
+
+
 def _review_report(report_id, status, label):
     report = PriceReport.get_or_404(report_id)
-    dest = request.form.get("next", "")
-    back = redirect(dest if dest.startswith("/lgu/") else url_for("lgu.verification_queue"))
-    reason = request.form.get("reason", "").strip()
-    note = request.form.get("notes", "").strip()[:500] or None
-    if reason == "other":
-        if not note:
-            flash("Please write the purpose of this decision in the notes.", "warning")
-            return back
-        reason = None
-    elif reason not in REVIEW_REASONS[status]:
-        flash(f"Please choose the purpose for this decision before it can be {label}.", "warning")
-        return back
-
-    now = datetime.utcnow()
     report.status = status
     report.verified_by = current_user.user_id
-    report.verified_at = now
-    report.review_reason = reason or "Other"
-    report.verification_notes = note
-    report.review_history = list(report.review_history or []) + [{
-        "action": status, "reason": reason or "Other", "note": note, "by": current_user.user_id,
-        "by_name": current_user.org_name or current_user.full_name, "at": now.isoformat(timespec="seconds"),
-    }]
+    report.verified_at = datetime.utcnow()
+    report.verification_notes = request.form.get("notes", "").strip()[:500] or None
+    report.vendor_action = _act_on_vendor(report, status, report.verification_notes)
     report.save()
     _notify_report_reviewed(report, status)
     if status == "verified":
         refresh_rules_for_product(report.product_id)
-    purpose = reason or note
-    log_action(current_user, f"report_{status}", f"Report #{report_id} {label}: {purpose}"[:300])
-    flash(f"Report #{report_id} {label}. Purpose: {purpose}", "success" if status == "verified" else "info")
-    return back
+    log_action(current_user, f"report_{status}", f"Report #{report_id}")
+    flash(f"Report #{report_id} {label}." + (f" {report.vendor_action}." if report.vendor_action else ""),
+          "success" if status == "verified" else "info")
+    dest = request.form.get("next", "")
+    return redirect(dest if dest.startswith("/lgu/") else url_for("lgu.verification_queue"))
 
 
 @bp.route("/reports/<int:report_id>/verify", methods=["POST"])

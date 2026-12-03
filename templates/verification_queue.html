@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% from "_ui.html" import status_pill %}
-{% from "_review.html" import review_form, review_script, history_line with context %}
 {% block title %}Verify Reports — PresyoWatch{% endblock %}
 {% block content %}
 <h4 class="page-title">Verify Reports</h4>
@@ -20,12 +19,20 @@
   <div class="meta">{{ market.market_name }} · {{ user.full_name }}</div>
   <div class="meta mb-2">{{ r.created_at|localtime }}{% if r.photo_path %} · <a href="{{ file_url(r.photo_path, 'uploads/') }}" target="_blank"><i class="fa-solid fa-camera"></i> Photo attached</a>{% endif %}</div>
 
-  {{ history_line(r) }}
-  {{ review_form(r, url_for('lgu.verification_queue', status=status), review_reasons) }}
+  {% if r.vendor_action %}<div class="rv-done"><i class="fa-solid fa-store"></i> {{ r.vendor_action }}</div>{% endif %}
+  <form method="POST">
+    <input type="hidden" name="next" value="{{ url_for('lgu.verification_queue', status=status) }}">
+    <textarea class="input-pw mb-2" name="notes" placeholder="Note to the vendor (optional)...">{{ r.verification_notes or '' }}</textarea>
+    <div class="rv-hint"><i class="fa-solid fa-circle-info"></i> <b>Approve</b> sends the vendor a price warning ·
+      <b>Flag</b> marks the item as overpriced · <b>Reject</b> dismisses it. The vendor is notified either way.</div>
+    <div class="d-flex justify-content-around">
+      <button class="btn-approve btn-sm-pw btn-soft" formaction="{{ url_for('lgu.verify_report', report_id=r.report_id) }}">Approve</button>
+      <button class="btn-red btn-sm-pw btn-soft" formaction="{{ url_for('lgu.reject_report', report_id=r.report_id) }}">Reject</button>
+      <button class="btn-flag btn-sm-pw btn-soft" formaction="{{ url_for('lgu.flag_report', report_id=r.report_id) }}">Flag</button>
+    </div>
+  </form>
 </div>
 {% else %}
 <div class="pw-card text-center text-muted">No {{ '' if status == 'all' else status }} reports.</div>
 {% endfor %}
 {% endblock %}
-
-{% block scripts %}{{ review_script() }}{% endblock %}
