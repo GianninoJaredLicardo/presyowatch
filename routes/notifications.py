@@ -3,6 +3,7 @@ from flask_login import current_user, login_required
 
 from models import Notification
 from utils.helpers import timeago
+from utils.notifications import unread_count
 
 bp = Blueprint("notifications", __name__)
 
@@ -21,7 +22,11 @@ def index():
 @bp.route("/feed")
 @login_required
 def feed():
-    """Latest notifications for the floating panel and live pop-ups (polled by static/js/notifications.js)."""
+    """Latest notifications for the floating panel and live pop-ups (polled by static/js/notifications.js).
+    ?light=1 returns only the unread count: a single cheap count query instead of reading every
+    notification, so the 25-second poll doesn't use up the database's daily read quota."""
+    if request.args.get("light"):
+        return jsonify({"unread": unread_count(current_user.user_id)})
     items = _mine()
     return jsonify({
         "unread": sum(1 for n in items if not n.is_read),

@@ -7,7 +7,7 @@
   var script = document.currentScript;
   var STATUS = script && script.dataset.status;
   if (!STATUS) return;
-  var CHECK_MS = 15000;
+  var CHECK_MS = 60000;  // each check reads the account once; keep it light on the database quota
   var shown = false;
 
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };

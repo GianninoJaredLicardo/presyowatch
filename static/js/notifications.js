@@ -2,6 +2,8 @@
  * Floating notifications:
  * - the bell opens a floating panel with the latest notifications (no page change),
  * - new notifications pop up as floating cards while the app is open (checked every 25 s),
+ * - the 25 s check only asks for the unread count; the full list is read only when the count goes
+ *   up or the panel is opened (reading every notification on each poll used up the daily quota),
  * - the red count on the bell stays up to date.
  */
 (function () {
@@ -15,6 +17,8 @@
   var READ_ALL = bell.dataset.readAll;
   var SEEN_KEY = "pw-notif-seen-" + bell.dataset.user;   // newest notification already announced
   var POLL_MS = 25000;
+  var COUNT_KEY = "pw-notif-unread-" + bell.dataset.user; // unread count last seen on this device
+  var loaded = false;
   var csrfMeta = document.querySelector('meta[name="csrf-token"]');
   var items = [];
 
@@ -109,7 +113,9 @@
       .then(function (data) {
         if (!data) return;
         items = data.items || [];
+        loaded = true;
         setCount(data.unread || 0);
+        localStorage.setItem(COUNT_KEY, String(data.unread || 0));
         if (!panel.hidden) render();
         if (showPopups) announce();
       })
@@ -122,7 +128,7 @@
     bell.setAttribute("aria-expanded", "true");
     requestAnimationFrame(function () { panel.classList.add("is-open"); });
     render();
-    load(false);
+    load(!loaded);
   }
   function close() {
     panel.classList.remove("is-open");
@@ -152,7 +158,28 @@
   });
 
   // ---- keep it live ----
-  load(true);
-  setInterval(function () { if (!document.hidden) load(true); }, POLL_MS);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(true); });
+  // Cheap check: only the unread count. Read the full list (and pop up new ones) when it went up.
+  function unreadNow() { return parseInt(count.hidden ? "0" : count.textContent, 10) || 0; }
+  function maybeLoad(n) {
+    var last = parseInt(localStorage.getItem(COUNT_KEY) || "-1", 10);
+    if (last < 0) { localStorage.setItem(COUNT_KEY, String(n)); return load(false); }  // first visit: no pop-ups
+    if (n > last) return load(true);
+    localStorage.setItem(COUNT_KEY, String(n));
+    setCount(n);
+  }
+  function poll() {
+    if (document.hidden) return;
+    fetch(FEED + (FEED.indexOf("?") < 0 ? "?" : "&") + "light=1", { headers: { Accept: "application/json" }, credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 401) {
+          return r.json().then(function (d) { if (d.signed_out && window.PWSignedOut) window.PWSignedOut(d); return null; });
+        }
+        return r.ok ? r.json() : null;
+      })
+      .then(function (d) { if (d) maybeLoad(d.unread || 0); })
+      .catch(function () {});
+  }
+  maybeLoad(unreadNow());  // the page already shows the current count: no request needed
+  setInterval(poll, POLL_MS);
+  document.addEventListener("visibilitychange", poll);
 })();
