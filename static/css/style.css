@@ -1665,7 +1665,7 @@ select.input-pw:disabled { opacity: .6; cursor: not-allowed; }
 .au-search input { padding-left: 32px; border-radius: 10px; }
 .au-tools select { width: auto; border-radius: 10px; }
 .au-range { margin-left: auto; font-size: .8rem; color: var(--muted); white-space: nowrap; }
-.au-table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.au-table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
 .au-table { table-layout: fixed; font-size: .86rem; }
 .au-table thead th { background: var(--surface-2); color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--line); padding: 9px 12px; }
 .au-table th:nth-child(1) { width: 30%; } .au-table th:nth-child(2) { width: 14%; } .au-table th:nth-child(3) { width: 30%; }
@@ -1697,6 +1697,9 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .au-icon.ok { color: var(--primary); border-color: #cfe6d7; } .au-icon.ok:hover { background: var(--primary-soft); }
 .au-icon.bad { color: var(--red-dark); border-color: #f6c9c4; } .au-icon.bad:hover { background: var(--red-soft); }
 .au-empty { padding: 30px; text-align: center; color: var(--muted); }
-.au-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 10px; font-size: .84rem; color: var(--muted); }
-.au-pager .btn { border-radius: 9px; width: 34px; }
-.admin-main .app-shell.wide:has(.au) { padding-bottom: 18px; }
+@media (min-width: 901px) {
+  .au-table thead th { position: sticky; top: 0; z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
+}
+.au-top { position: fixed; right: 22px; bottom: 22px; z-index: 50; width: 42px; height: 42px; border-radius: 50%; border: 0;
+  background: var(--primary); color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.au-top.show { opacity: 1; pointer-events: auto; }

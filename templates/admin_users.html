@@ -108,11 +108,7 @@
     <div class="au-empty" id="auEmpty" hidden><i class="fa-solid fa-user-slash"></i> No accounts match these filters.</div>
   </div>
 
-  <div class="au-pager" id="auPager">
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="auPrev" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></button>
-    <span id="auPage"></span>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="auNext" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></button>
-  </div>
+  <button type="button" class="au-top" id="auTop" title="Back to top" aria-label="Back to top"><i class="fa-solid fa-arrow-up"></i></button>
 </div>
 
 <!-- Add staff account -->
@@ -156,61 +152,41 @@
   const rows = [...document.querySelectorAll('#auRows tr')];
   const tabs = [...document.querySelectorAll('.au-tab')];
   const q = document.getElementById('auSearch'), status = document.getElementById('auStatus');
-  const wrap = document.getElementById('auWrap'), empty = document.getElementById('auEmpty');
-  const range = document.getElementById('auRange'), pageEl = document.getElementById('auPage');
-  const prev = document.getElementById('auPrev'), next = document.getElementById('auNext'), pager = document.getElementById('auPager');
+  const empty = document.getElementById('auEmpty'), range = document.getElementById('auRange');
   const KEY = 'pw-admin-users';
   const saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');   // keep filters after an action reloads the page
-  let group = saved.group || 'all', page = saved.page || 1, perPage = 10;
+  let group = saved.group || 'all';
   q.value = saved.q || ''; status.value = saved.status || '';
 
-  // As many rows as fit the screen, so the page never needs scrolling.
-  function fit() {
-    const sample = rows.find((r) => !r.hidden) || rows[0];
-    const rowH = sample ? Math.max(44, sample.getBoundingClientRect().height || 52) : 52;
-    const top = wrap.getBoundingClientRect().top + window.scrollY;
-    const head = wrap.querySelector('thead').getBoundingClientRect().height || 40;
-    const room = window.innerHeight - top - head - pager.offsetHeight - 62;  // leave the page's bottom padding
-    perPage = Math.max(4, Math.floor(room / rowH));
-  }
-
-  function apply(resetPage) {
-    if (resetPage) page = 1;
+  function apply() {
     const term = q.value.trim().toLowerCase(), st = status.value;
-    const match = rows.filter((r) => (group === 'all' || r.dataset.group === group)
-      && (!st || r.dataset.state === st) && (!term || r.dataset.q.includes(term)));
-    const pages = Math.max(1, Math.ceil(match.length / perPage));
-    page = Math.min(Math.max(1, page), pages);
-    const from = (page - 1) * perPage, to = from + perPage;
-    rows.forEach((r) => { r.hidden = true; });
-    match.slice(from, to).forEach((r) => { r.hidden = false; });
-    empty.hidden = match.length > 0;
-    range.textContent = match.length ? `Showing ${from + 1}–${Math.min(to, match.length)} of ${match.length}` : '';
-    pageEl.textContent = `Page ${page} of ${pages}`;
-    prev.disabled = page <= 1; next.disabled = page >= pages;
-    pager.style.visibility = pages > 1 ? 'visible' : 'hidden';
+    let n = 0;
+    rows.forEach((r) => {
+      const ok = (group === 'all' || r.dataset.group === group)
+        && (!st || r.dataset.state === st) && (!term || r.dataset.q.includes(term));
+      r.hidden = !ok;
+      if (ok) n += 1;
+    });
+    empty.hidden = n > 0;
+    range.textContent = n ? `${n} account${n === 1 ? '' : 's'}` : '';
     tabs.forEach((t) => { const on = t.dataset.group === group; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
-    sessionStorage.setItem(KEY, JSON.stringify({ group, page, q: q.value, status: status.value }));
+    sessionStorage.setItem(KEY, JSON.stringify({ group, q: q.value, status: status.value }));
   }
 
-  tabs.forEach((t) => t.addEventListener('click', () => { group = t.dataset.group; apply(true); }));
-  q.addEventListener('input', () => apply(true));
-  status.addEventListener('change', () => apply(true));
-  prev.addEventListener('click', () => { page -= 1; apply(); });
-  next.addEventListener('click', () => { page += 1; apply(); });
-  // Fine-tune: add rows while the page still fits, remove them if it starts to scroll.
-  const overflows = () => document.documentElement.scrollHeight > window.innerHeight;
-  function settle() {
-    for (let i = 0; i < 40 && !overflows(); i += 1) {
-      const shown = rows.filter((r) => !r.hidden).length;
-      if (shown < perPage) break;           // last page / few results: nothing more to add
-      perPage += 1; apply();
-    }
-    for (let i = 0; i < 40 && overflows() && perPage > 3; i += 1) { perPage -= 1; apply(); }
-  }
-  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { fit(); apply(); settle(); }, 120); });
-  fit(); apply(); settle();
-  if (document.fonts) document.fonts.ready.then(() => { fit(); apply(); settle(); });
+  tabs.forEach((t) => t.addEventListener('click', () => { group = t.dataset.group; apply(); }));
+  q.addEventListener('input', apply);
+  status.addEventListener('change', apply);
+  apply();
+  if (saved.y) window.scrollTo(0, saved.y);   // return to the same spot after approving/disabling
+  window.addEventListener('beforeunload', () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ group, q: q.value, status: status.value, y: window.scrollY }));
+  });
+
+  // Back-to-top button once you've scrolled down
+  const top = document.getElementById('auTop');
+  const onScroll = () => top.classList.toggle('show', window.scrollY > 300);
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 })();
 </script>
 {% endblock %}
