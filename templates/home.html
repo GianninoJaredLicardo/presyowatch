@@ -274,7 +274,7 @@
     <h2>Price trends across the market</h2>
     <p>Every tracked product, its latest verified price, and how it moved this week. Tap a product for its full trend.</p>
   </div>
-  <div class="rv">
+  <div>{# no reveal animation here: this block is very tall on phones and must never stay hidden #}
     {{ trends_section(trends) }}
     {{ trends_assets() }}
   </div>
@@ -392,10 +392,20 @@
   if (!lp || !("IntersectionObserver" in window)) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   lp.classList.add("lp-js");
+  var items = lp.querySelectorAll(".rv");
+  var show = function (el) { el.classList.add("in"); };
+  // threshold 0: any part on screen counts. (A % threshold never triggers for sections taller than the screen.)
   var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
-  lp.querySelectorAll(".rv").forEach(function (el, i) { el.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(el); });
+    entries.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
+  }, { rootMargin: "0px 0px -40px 0px", threshold: 0 });
+  items.forEach(function (el, i) { el.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(el); });
+  // Safety net: anything already scrolled past (e.g. jumping to #features) is shown too.
+  var sweep = function () {
+    var bottom = window.innerHeight;
+    items.forEach(function (el) { if (!el.classList.contains("in") && el.getBoundingClientRect().top < bottom) show(el); });
+  };
+  window.addEventListener("scroll", sweep, { passive: true });
+  window.addEventListener("load", sweep);
 })();
 </script>
 {% endblock %}
