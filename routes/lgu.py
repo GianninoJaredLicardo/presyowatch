@@ -486,6 +486,15 @@ def _apply_subscription(user, purpose, plan_key, paid_with=None):
     log_action(user, "subscription_renewed" if purpose == "renew" else "plan_changed", plan["name"] + via)
 
 
+def apply_payment(payment, details):
+    """Gives the customer what they paid for (called once, right after the payment is claimed)."""
+    if payment.purpose == "vendor_badge":
+        from routes.vendor import apply_badge_payment
+        apply_badge_payment(payment, details)
+    else:
+        _apply_subscription(User.get(payment.user_id), payment.purpose, payment.plan, paid_with=details)
+
+
 def finalize_payment(payment):
     """Asks the payment provider whether this checkout was paid and, if so, applies it exactly once.
     True when paid (now or earlier), False while still unpaid."""
@@ -498,7 +507,7 @@ def finalize_payment(payment):
         return False
     if payment.claim(method=details["method"], method_label=details["label"], last4=details["last4"],
                      paymongo_payment_id=details["payment_id"]):
-        _apply_subscription(User.get(payment.user_id), payment.purpose, payment.plan, paid_with=details)
+        apply_payment(payment, details)
     return True
 
 
@@ -518,7 +527,7 @@ def complete_sim_payment(payment):
         return False
     details = {"method": "qr", "label": SIM_LABEL, "last4": None, "payment_id": f"SIM-{payment.payment_id}"}
     if payment.claim(method="qr", method_label=SIM_LABEL, paymongo_payment_id=details["payment_id"]):
-        _apply_subscription(User.get(payment.user_id), payment.purpose, payment.plan, paid_with=details)
+        apply_payment(payment, details)
     return True
 
 
@@ -769,6 +778,7 @@ def _manage_vendors():
             "all": True, "verified": v.is_verified_vendor,
             "active": v.vendor_status == "active", "pending": v.vendor_status == "pending",
             "suspended": v.vendor_status == "suspended",
+            "review": bool(v.badge_paid_at) and not v.is_verified_vendor,
         }.get(status, True)
 
     vendors = sorted((v for v in vendors if keep(v)), key=lambda v: (v.business_name or v.full_name).lower())
@@ -845,6 +855,11 @@ def reactivate_vendor(vendor_id):
 @bp.route("/vendors/<int:vendor_id>/approve", methods=["POST"])
 @lgu_admin_only
 def approve_vendor(vendor_id):
+    vendor = User.get_or_404(vendor_id)
+    if vendor.role == "vendor" and not vendor.is_verified_vendor and not vendor.badge_paid_at:
+        flash(f"{vendor.business_name or vendor.full_name} hasn't paid the verification fee yet. "
+              "The badge can be approved once it is paid.", "warning")
+        return redirect(request.referrer or url_for("lgu.manage"))
     return _vendor_action(vendor_id, "badge approved", vendor_status="active", is_active_flag=True,
                           is_verified_vendor=True, vendor_verified_at=datetime.utcnow(),
                           notice=("You're now a Verified vendor",

@@ -102,3 +102,7 @@ PLAN_FEATURES = [
     ("custom_threshold", "Custom price-spike threshold", "feature"),
     ("log_days", "System log history", "limit"),
 ]
+
+# One-time fee a vendor pays to apply for the Verified badge (test payments only).
+# After it is paid, the LGU (or an administrator) reviews the store and approves the badge.
+VENDOR_BADGE_FEE = float(os.environ.get("VENDOR_BADGE_FEE") or 299)

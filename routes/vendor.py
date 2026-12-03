@@ -5,14 +5,16 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, abort, render_template, request, redirect, url_for, flash, Response
 from flask_login import current_user
 
-from models import DtiNotice, Listing, Market, Product, Review, ScanEvent
+from config import VENDOR_BADGE_FEE
+from models import BillingRecord, DtiNotice, Listing, Market, Payment, Product, Review, ScanEvent, User
 from utils.helpers import log_action, refresh_rules_for_product, role_required, vendor_stats
 from utils import file_store
 from utils.commodities import CATEGORIES
 from utils.compare import my_position
 from utils.csv_import import parse_listing_file
-from utils.notifications import notify, settle_dti_notices
-from utils.qr_generator import is_local_network_url, public_base_url, vendor_qr_url
+from utils.notifications import notify, notify_role, settle_dti_notices
+from utils.qr_generator import generate_qr_bytes, is_local_network_url, public_base_url, vendor_qr_url
+from utils import payment_gateway as gateway
 from utils.spike_detection import create_report
 
 bp = Blueprint("vendor", __name__)
@@ -75,6 +77,7 @@ def dashboard():
         scans=_weekly_scans(),
         reviews=reviews[:2],
         market=Market.get(current_user.market_id) if current_user.market_id else None,
+        badge_fee=VENDOR_BADGE_FEE,
     )
 
 
@@ -367,3 +370,173 @@ def profile():
         qr_target=vendor_qr_url(public_base_url(), current_user.user_id),
         qr_local_only=is_local_network_url(public_base_url()),
     )
+
+
+# ---- Verified badge: pay the fee, then the LGU reviews ------------------------------------------
+def badge_state(user):
+    """verified | review (fee paid, waiting for the LGU) | unpaid"""
+    if user.is_verified_vendor:
+        return "verified"
+    return "review" if user.badge_paid_at else "unpaid"
+
+
+def apply_badge_payment(payment, details):
+    """The fee is paid: record it and put the store in the LGU's review list."""
+    vendor = User.get(payment.user_id)
+    if vendor is None:
+        return
+    now = datetime.utcnow()
+    vendor.badge_paid_at, vendor.badge_payment_id = now, payment.payment_id
+    vendor.save()
+    via = f" via {details['label']} (test)" if details else ""
+    BillingRecord(user_id=vendor.user_id, description=f"Verified badge fee — {now:%b %Y}{via}",
+                  amount=payment.amount).save()
+    name = vendor.business_name or vendor.full_name
+    log_action(vendor, "badge_fee_paid", f"₱{float(payment.amount):,.2f}{via}")
+    notify(vendor.user_id, "Verification fee received",
+           "Thank you! Your LGU will now review your store and approve your Verified badge.",
+           link="/vendor/verification", icon="receipt", tone="good")
+    notify_role("lgu_staff", f"Badge request: {name}",
+                f"{name} paid the verification fee and is waiting for your review.",
+                link="/lgu/manage?tab=vendors&status=review", icon="certificate", tone="info")
+
+
+@bp.route("/verification")
+@vendor_only
+def verification():
+    from routes.lgu import SIM_MINUTES, finalize_payment, sim_expired
+    if gateway.active() and not current_user.badge_paid_at:
+        # Pick up a payment finished after the vendor left the payment page.
+        for p in Payment.find(user_id=current_user.user_id, status="pending"):
+            if p.purpose == "vendor_badge" and p.provider != "simulated" and p.checkout_id:
+                try:
+                    finalize_payment(p)
+                except gateway.ERRORS:
+                    pass
+    sim = None
+    pid = request.args.get("pay", type=int)
+    p = Payment.get(pid) if pid else None
+    if (p and p.user_id == current_user.user_id and p.provider == "simulated" and p.purpose == "vendor_badge"
+            and p.status == "pending" and not sim_expired(p)):
+        p.seconds_left = max(0, int((p.created_at + timedelta(minutes=SIM_MINUTES) - datetime.utcnow()).total_seconds()))
+        sim = p
+    u = User.get(current_user.user_id)
+    receipt = Payment.get(u.badge_payment_id) if u.badge_payment_id else None
+    return render_template("vendor_verification.html", u=u, state=badge_state(u), fee=VENDOR_BADGE_FEE,
+                           sim=sim, sim_minutes=SIM_MINUTES, receipt=receipt,
+                           gateway_label=gateway.label(gateway.active()) if gateway.active() else None,
+                           market=Market.get(u.market_id) if u.market_id else None)
+
+
+@bp.route("/verification/pay", methods=["POST"])
+@vendor_only
+def pay_badge_fee():
+    import secrets
+    state = badge_state(current_user)
+    if state != "unpaid":
+        flash("You're already verified." if state == "verified" else "Your fee is already paid — your LGU is reviewing your store.", "info")
+        return redirect(url_for("vendor.verification"))
+    provider = gateway.active()
+    if not provider:  # simulated QR checkout (test only)
+        for old in Payment.find(user_id=current_user.user_id, status="pending"):
+            if old.provider == "simulated":
+                old.status = "cancelled"
+                old.save()
+        payment = Payment(user_id=current_user.user_id, purpose="vendor_badge", amount=VENDOR_BADGE_FEE,
+                          provider="simulated", sim_token=secrets.token_urlsafe(18)).save()
+        return redirect(url_for("vendor.verification", pay=payment.payment_id), code=303)
+
+    payment = Payment(user_id=current_user.user_id, purpose="vendor_badge", amount=VENDOR_BADGE_FEE,
+                      provider=provider).save()
+    try:
+        checkout_id, checkout_url = gateway.module(provider).create_checkout(
+            amount_php=VENDOR_BADGE_FEE, item_name="PresyoWatch Verified badge",
+            description="One-time verification fee for a Verified vendor badge",
+            reference=f"PW-{payment.payment_id}",
+            success_url=url_for("vendor.badge_payment_done", payment_id=payment.payment_id, _external=True),
+            cancel_url=url_for("vendor.badge_payment_cancelled", payment_id=payment.payment_id, _external=True),
+            email=current_user.email, name=current_user.business_name or current_user.full_name,
+            metadata={"payment_id": payment.payment_id, "user_id": current_user.user_id},
+        )
+    except gateway.ERRORS as e:
+        payment.delete()
+        flash(f"Couldn't start the payment. {e}", "danger")
+        return redirect(url_for("vendor.verification"))
+    payment.checkout_id = checkout_id
+    payment.save()
+    return redirect(checkout_url, code=303)
+
+
+def _own_badge_payment(payment_id, simulated=True):
+    payment = Payment.get_or_404(payment_id)
+    if (payment.user_id != current_user.user_id or payment.purpose != "vendor_badge"
+            or (simulated and payment.provider != "simulated")):
+        abort(404)
+    return payment
+
+
+@bp.route("/verification/payments/<int:payment_id>/qr.png")
+@vendor_only
+def badge_payment_qr(payment_id):
+    payment = _own_badge_payment(payment_id)
+    url = public_base_url().rstrip("/") + url_for("payments.sim_pay", token=payment.sim_token)
+    return Response(generate_qr_bytes(url), mimetype="image/png", headers={"Cache-Control": "no-store"})
+
+
+@bp.route("/verification/payments/<int:payment_id>/status")
+@vendor_only
+def badge_payment_status(payment_id):
+    from routes.lgu import sim_expired
+    payment = _own_badge_payment(payment_id)
+    status = payment.status
+    if status == "pending" and sim_expired(payment):
+        status = "expired"
+    return {"status": status}
+
+
+@bp.route("/verification/payments/<int:payment_id>/simulate", methods=["POST"])
+@vendor_only
+def badge_payment_simulate(payment_id):
+    """'Simulate scan' button: pay without a phone (for demos)."""
+    from routes.lgu import complete_sim_payment
+    payment = _own_badge_payment(payment_id)
+    if not complete_sim_payment(payment):
+        flash("This QR code has expired. Please start the payment again.", "warning")
+        return redirect(url_for("vendor.verification"))
+    return redirect(url_for("vendor.badge_payment_done", payment_id=payment_id))
+
+
+@bp.route("/verification/payments/<int:payment_id>/cancel", methods=["POST"])
+@vendor_only
+def badge_payment_cancel(payment_id):
+    payment = _own_badge_payment(payment_id)
+    if payment.status == "pending":
+        payment.status = "cancelled"
+        payment.save()
+        flash("Payment cancelled. You weren't charged.", "info")
+    return redirect(url_for("vendor.verification"))
+
+
+@bp.route("/verification/payments/<int:payment_id>/done")
+@vendor_only
+def badge_payment_done(payment_id):
+    from routes.lgu import finalize_payment
+    payment = _own_badge_payment(payment_id, simulated=False)
+    try:
+        paid = finalize_payment(payment)
+    except gateway.ERRORS as e:
+        flash(f"We couldn't confirm your payment yet. {e} If you were charged, it will be applied automatically.", "warning")
+        return redirect(url_for("vendor.verification"))
+    if paid:
+        flash("Payment received — thank you! Your LGU will now review your store for the Verified badge.", "success")
+    else:
+        flash("Your payment hasn't been confirmed yet. If you completed it, refresh this page in a minute.", "info")
+    return redirect(url_for("vendor.verification"))
+
+
+@bp.route("/verification/payments/<int:payment_id>/cancelled")
+@vendor_only
+def badge_payment_cancelled(payment_id):
+    flash("Payment cancelled. You weren't charged.", "info")
+    return redirect(url_for("vendor.verification"))
+

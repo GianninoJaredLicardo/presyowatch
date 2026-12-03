@@ -156,6 +156,8 @@ class User(UserMixin, Model):
         "market_id": None,
         "vendor_status": "active",       # pending | active | suspended (vendors only)
         "vendor_verified_at": None,
+        "badge_paid_at": None,           # vendor paid the Verified badge fee; waiting for LGU review
+        "badge_payment_id": None,
         # Legacy whole-vendor overpricing flag. Unused now (flags are per listing) but kept so
         # existing user documents that still have these fields keep loading.
         "is_price_flagged": False,
@@ -427,12 +429,13 @@ def _claim_pending(transaction, ref, updates):
 
 
 class Payment(Model):
-    """One online checkout (Xendit or PayMongo) for a subscription renewal or plan change."""
+    """One checkout (Xendit, PayMongo or the simulated QR): an LGU subscription renewal or plan change,
+    or a vendor's Verified badge fee."""
     collection = "payments"
     id_field = "payment_id"
     defaults = {
         "user_id": None,
-        "purpose": "renew",           # renew | plan
+        "purpose": "renew",           # renew | plan | vendor_badge
         "plan": None,
         "amount": None,
         "checkout_id": None,            # Xendit invoice id or PayMongo checkout session id

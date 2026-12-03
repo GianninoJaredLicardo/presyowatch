@@ -51,7 +51,7 @@ def xendit_webhook():
 # ---- simulated QR payment (test checkout, no real money) ------------------------------------
 @bp.route("/sim/<token>", methods=["GET", "POST"])
 def sim_pay(token):
-    """Opened by scanning the QR on the LGU subscription page. Works without logging in on the phone."""
+    """Opened by scanning a test-payment QR (LGU subscription or vendor badge fee). No login needed on the phone."""
     from flask import render_template
     from config import PLANS
     from models import User
@@ -61,9 +61,16 @@ def sim_pay(token):
     payment = Payment.first(sim_token=token)
     if payment is None or payment.provider != "simulated":
         return render_template("sim_pay.html", state="invalid"), 404
-    office = User.get(payment.user_id)
-    ctx = {"payment": payment, "plan": PLANS.get(payment.plan, {}),
-           "office": (office.org_name or office.full_name) if office else "LGU"}
+    payer = User.get(payment.user_id)
+    if payment.purpose == "vendor_badge":
+        name = (payer.business_name or payer.full_name) if payer else "Vendor"
+        item, kind = "Verified badge (one-time fee)", "Verification fee"
+    else:
+        name = (payer.org_name or payer.full_name) if payer else "LGU"
+        plan = PLANS.get(payment.plan, {})
+        item = f"{plan.get('name', '')} Plan ({plan.get('days', '')} days)"
+        kind = "Renewal" if payment.purpose == "renew" else "Plan change"
+    ctx = {"payment": payment, "office": name, "item": item, "kind": kind}
     if request.method == "POST" and payment.status == "pending":
         if complete_sim_payment(payment):
             return render_template("sim_pay.html", state="paid", just_paid=True, **ctx)

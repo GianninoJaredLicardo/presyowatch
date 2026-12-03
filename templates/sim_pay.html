@@ -20,7 +20,7 @@
       <span class="simpay-icon good {{ 'pop' if just_paid }}"><i class="fa-solid fa-check"></i></span>
       <h5>{{ 'Payment successful' if just_paid else 'Already paid' }}</h5>
       <div class="simpay-amount">₱{{ '{:,.2f}'.format(payment.amount|float) }}</div>
-      <p>{{ plan.name }} Plan for {{ office }}.<br>You can go back to the computer — the subscription updates by itself.</p>
+      <p>{{ item }} for {{ office }}.<br>You can go back to the computer — it updates by itself.</p>
       <div class="simpay-ref">Reference SIM-{{ payment.payment_id }}{% if payment.paid_at %} · {{ payment.paid_at|localtime }}{% endif %}</div>
     </div>
 
@@ -28,7 +28,7 @@
     <div class="simpay-card text-center">
       <span class="simpay-icon warn"><i class="fa-solid fa-clock"></i></span>
       <h5>{{ 'QR code expired' if state == 'expired' else 'Payment cancelled' }}</h5>
-      <p>Nothing was paid. Start the payment again on the computer to get a new QR code.</p>
+      <p>Nothing was paid. Start the payment again to get a new QR code.</p>
     </div>
 
   {% else %}
@@ -39,9 +39,9 @@
       </div>
       <div class="simpay-amount">₱{{ '{:,.2f}'.format(payment.amount|float) }}</div>
       <div class="simpay-lines">
-        <div><span>Item</span><b>{{ plan.name }} Plan ({{ plan.days }} days)</b></div>
+        <div><span>Item</span><b>{{ item }}</b></div>
         <div><span>For</span><b>{{ office }}</b></div>
-        <div><span>Type</span><b>{{ 'Renewal' if payment.purpose == 'renew' else 'Plan change' }}</b></div>
+        <div><span>Type</span><b>{{ kind }}</b></div>
         <div><span>Reference</span><b>SIM-{{ payment.payment_id }}</b></div>
       </div>
       <form method="POST" id="simPayForm">

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "_ui.html" import verified %}
+{% block title %}Get Verified — PresyoWatch{% endblock %}
+{% block content %}
+<h4 class="page-title mt-3 mb-2"><i class="fa-solid fa-certificate"></i> Verified badge</h4>
+
+<div class="vv-hero {{ state }}">
+  <span class="vv-seal"><i class="fa-solid fa-certificate"></i><i class="fa-solid fa-check"></i></span>
+  <div>
+    {% if state == 'verified' %}
+      <h5>You're a Verified vendor</h5>
+      <p>Shoppers see the badge on your stall page{% if u.vendor_verified_at %} — approved {{ u.vendor_verified_at|localtime('%b %d, %Y') }}{% endif %}.</p>
+      {{ verified() }}
+    {% elif state == 'review' %}
+      <h5>Fee paid — your LGU is reviewing your store</h5>
+      <p>You'll get a notification as soon as the badge is approved. Nothing else to do for now.</p>
+    {% else %}
+      <h5>Get the Verified badge</h5>
+      <p>Show shoppers that your LGU has checked your store. Pay the one-time verification fee, then your LGU reviews and approves the badge.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Steps -->
+{% set step = {'unpaid': 1, 'review': 2, 'verified': 3}[state] %}
+<ol class="vv-steps">
+  <li class="{{ 'done' if step > 1 else 'now' }}"><span>{% if step > 1 %}<i class="fa-solid fa-check"></i>{% else %}1{% endif %}</span>
+    <div><b>Pay the fee</b><small>₱{{ '{:,.2f}'.format(fee) }} one time</small></div></li>
+  <li class="{{ 'done' if step > 2 else ('now' if step == 2 else '') }}"><span>{% if step > 2 %}<i class="fa-solid fa-check"></i>{% else %}2{% endif %}</span>
+    <div><b>LGU review</b><small>Your LGU checks your store</small></div></li>
+  <li class="{{ 'done' if step == 3 }}"><span>{% if step == 3 %}<i class="fa-solid fa-check"></i>{% else %}3{% endif %}</span>
+    <div><b>Verified</b><small>Badge shows on your page</small></div></li>
+</ol>
+
+{% if state == 'unpaid' %}
+<div class="pw-card white vv-pay">
+  <div class="d-flex justify-content-between align-items-start gap-3">
+    <div>
+      <div class="small text-muted">Verification fee</div>
+      <div class="vv-price">₱{{ '{:,.2f}'.format(fee) }}</div>
+      <div class="small text-muted">One-time payment · no renewal</div>
+    </div>
+    <span class="vv-test"><i class="fa-solid fa-flask"></i> Test payment</span>
+  </div>
+  <ul class="vv-perks">
+    <li><i class="fa-solid fa-certificate"></i> Verified badge on your stall page, search results and price comparisons</li>
+    <li><i class="fa-solid fa-user-check"></i> Shoppers know your LGU has checked your store</li>
+    <li><i class="fa-solid fa-store"></i> Stand out from unverified stalls in your market</li>
+  </ul>
+  <form method="POST" action="{{ url_for('vendor.pay_badge_fee') }}" id="vvPayForm">
+    <button class="btn-pw btn-block vv-btn" type="submit"><i class="fa-solid fa-qrcode"></i> Pay ₱{{ '{:,.2f}'.format(fee) }} &amp; apply</button>
+  </form>
+  <div class="small-note mt-2 text-center">
+    {% if gateway_label %}You'll pay on the {{ gateway_label }} test checkout. No real money is charged.
+    {% else %}You'll pay by scanning a test QR code (simulated). No real money is charged.{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if receipt and receipt.status == 'paid' %}
+<div class="pw-card white vv-receipt">
+  <div class="d-flex align-items-center gap-2 mb-2"><i class="fa-solid fa-receipt text-success"></i><b>Receipt</b></div>
+  <div class="vv-row"><span>Item</span><b>Verified badge fee</b></div>
+  <div class="vv-row"><span>Amount</span><b>₱{{ '{:,.2f}'.format(receipt.amount|float) }}</b></div>
+  <div class="vv-row"><span>Paid</span><b>{{ receipt.paid_at|localtime if receipt.paid_at else '' }}</b></div>
+  <div class="vv-row"><span>Method</span><b>{{ receipt.method_label or 'QR Ph' }} (test)</b></div>
+  <div class="vv-row"><span>Reference</span><b>{{ 'SIM-' if receipt.provider == 'simulated' else 'PW-' }}{{ receipt.payment_id }}</b></div>
+</div>
+{% endif %}
+
+{% if sim %}
+<!-- Simulated QR checkout -->
+<div class="qrpay" id="qrPay" role="dialog" aria-modal="true" aria-labelledby="qrPayTitle"
+     data-status="{{ url_for('vendor.badge_payment_status', payment_id=sim.payment_id) }}"
+     data-done="{{ url_for('vendor.badge_payment_done', payment_id=sim.payment_id) }}" data-seconds="{{ sim.seconds_left }}">
+  <div class="qrpay-card">
+    <div class="qrpay-head">
+      <span class="qrpay-flag"><i class="fa-solid fa-flask"></i> Simulated payment</span>
+      <form method="POST" action="{{ url_for('vendor.badge_payment_cancel', payment_id=sim.payment_id) }}">
+        <button class="qrpay-x" type="submit" aria-label="Cancel payment"><i class="fa-solid fa-xmark"></i></button>
+      </form>
+    </div>
+    <div id="qrPayWaiting">
+      <h5 id="qrPayTitle">Scan to pay</h5>
+      <div class="qrpay-amount">₱{{ '{:,.2f}'.format(sim.amount|float) }}</div>
+      <div class="qrpay-sub">Verified badge · one-time fee</div>
+      <div class="qrpay-qr">
+        <img src="{{ url_for('vendor.badge_payment_qr', payment_id=sim.payment_id) }}" alt="Payment QR code" width="210" height="210">
+        <span class="qrpay-qr-badge">QR Ph · TEST</span>
+      </div>
+      <ol class="qrpay-steps">
+        <li>Open your phone's camera</li>
+        <li>Scan the QR code</li>
+        <li>Tap <b>Pay</b> on your phone</li>
+      </ol>
+      <div class="qrpay-status"><span class="notif-spin"></span> Waiting for payment… <b id="qrPayTimer"></b></div>
+      <form method="POST" action="{{ url_for('vendor.badge_payment_simulate', payment_id=sim.payment_id) }}" class="mt-2">
+        <button class="qrpay-sim" type="submit"><i class="fa-solid fa-mobile-screen-button"></i> No phone? Simulate scan</button>
+      </form>
+    </div>
+    <div id="qrPayDone" hidden class="text-center">
+      <span class="qrpay-check"><i class="fa-solid fa-check"></i></span>
+      <h5>Payment received</h5>
+      <div class="qrpay-sub">Sending your request to the LGU…</div>
+    </div>
+    <div id="qrPayExpired" hidden class="text-center">
+      <span class="qrpay-check warn"><i class="fa-solid fa-clock"></i></span>
+      <h5>QR code expired</h5>
+      <div class="qrpay-sub mb-3">Nothing was paid.</div>
+      <a class="btn-pw btn-block" href="{{ url_for('vendor.verification') }}">Close</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const f = document.getElementById('vvPayForm');
+  if (f) f.addEventListener('submit', () => {
+    const b = f.querySelector('button'); b.disabled = true; b.innerHTML = '<span class="notif-spin"></span> Starting payment…';
+  });
+  const box = document.getElementById('qrPay');
+  if (!box) return;
+  document.body.classList.add('acct-out-open');
+  let left = parseInt(box.dataset.seconds, 10) || 0;
+  const timer = document.getElementById('qrPayTimer');
+  const show = (id) => ['qrPayWaiting', 'qrPayDone', 'qrPayExpired'].forEach((x) => { document.getElementById(x).hidden = x !== id; });
+  const fmt = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  timer.textContent = fmt(left);
+  const tick = setInterval(() => { left = Math.max(0, left - 1); timer.textContent = fmt(left); if (!left) clearInterval(tick); }, 1000);
+  let stopped = false;
+  async function poll() {
+    if (stopped) return;
+    try {
+      const r = await fetch(box.dataset.status, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const d = await r.json();
+      if (d.status === 'paid') {
+        stopped = true; clearInterval(tick); show('qrPayDone');
+        setTimeout(() => { location.href = box.dataset.done; }, 1600);
+        return;
+      }
+      if (d.status === 'expired' || d.status === 'cancelled') { stopped = true; clearInterval(tick); show('qrPayExpired'); return; }
+    } catch (e) {}
+    setTimeout(poll, 2000);
+  }
+  poll();
+})();
+</script>
+{% endblock %}

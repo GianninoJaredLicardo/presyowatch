@@ -1707,3 +1707,54 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .au-top { position: fixed; right: 22px; bottom: 22px; z-index: 50; width: 42px; height: 42px; border-radius: 50%; border: 0;
   background: var(--primary); color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .au-top.show { opacity: 1; pointer-events: auto; }
+
+/* ---- Vendor Verified badge: fee + LGU review ---- */
+.vv-seal { position: relative; display: grid; place-items: center; width: 54px; height: 54px; flex: 0 0 54px; }
+.vv-seal .fa-certificate { position: absolute; font-size: 54px; color: #ffd257; filter: drop-shadow(0 4px 8px rgba(18, 89, 184, .25)); }
+.vv-seal .fa-check, .vv-seal .fa-hourglass-half { position: relative; font-size: 20px; color: #1259b8; }
+.vv-seal.sm { width: 38px; height: 38px; flex-basis: 38px; }
+.vv-seal.sm .fa-certificate { font-size: 38px; }
+.vv-seal.sm .fa-check, .vv-seal.sm .fa-hourglass-half { font-size: 14px; }
+.vv-hero { display: flex; gap: 16px; align-items: center; padding: 18px; border-radius: 18px; margin-bottom: 14px;
+  background: linear-gradient(135deg, #eaf2fd, #f6f9ff); border: 1px solid #d6e4f8; }
+.vv-hero h5 { margin: 0 0 4px; font-weight: 800; color: #12305c; }
+.vv-hero p { margin: 0 0 6px; font-size: .88rem; color: #45597a; }
+.vv-hero.review { background: linear-gradient(135deg, #fff6e2, #fffbf2); border-color: #f2dfb2; }
+.vv-hero.review h5 { color: #6b4a07; } .vv-hero.review p { color: #7c6431; }
+.vv-hero.verified { background: linear-gradient(135deg, #e6f4ec, #f5fbf7); border-color: #cfe7d8; }
+.vv-hero.verified h5 { color: #14532d; }
+.vv-steps { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.vv-steps li { display: flex; gap: 8px; align-items: center; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--muted); min-width: 0; }
+.vv-steps li > span { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; background: var(--surface-2); font-weight: 800; font-size: .8rem; }
+.vv-steps li b { display: block; font-size: .82rem; color: inherit; }
+.vv-steps li small { display: block; font-size: .7rem; line-height: 1.25; }
+.vv-steps li.now { border-color: #1259b8; color: #12305c; box-shadow: 0 0 0 3px rgba(18, 89, 184, .1); }
+.vv-steps li.now > span { background: #1259b8; color: #fff; }
+.vv-steps li.done { color: var(--primary); }
+.vv-steps li.done > span { background: var(--primary); color: #fff; }
+.vv-pay { padding: 18px; }
+.vv-price { font-size: 2rem; font-weight: 800; color: #12305c; line-height: 1.1; }
+.vv-test { font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff3d6; color: #8a5a00; white-space: nowrap; }
+.vv-perks { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.vv-perks li { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; }
+.vv-perks li i { color: #1259b8; margin-top: 3px; width: 16px; text-align: center; }
+.vv-btn { background: linear-gradient(135deg, #1a6fd6, #1259b8) !important; border: 0 !important; font-weight: 700; padding: 12px !important; }
+.vv-receipt { margin-top: 12px; }
+.vv-row { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; padding: 6px 0; border-top: 1px dashed var(--line); }
+.vv-row span { color: var(--muted); }
+.vv-cta { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 12px 0; border-radius: 16px; text-decoration: none;
+  background: linear-gradient(135deg, #eaf2fd, #f6f9ff); border: 1px solid #d6e4f8; color: #12305c; transition: transform .15s, box-shadow .15s; }
+.vv-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -10px rgba(18, 89, 184, .5); color: #12305c; }
+.vv-cta b { display: block; font-size: .95rem; }
+.vv-cta small { display: block; color: #45597a; font-size: .8rem; }
+.vv-cta > .fa-chevron-right { color: #1259b8; }
+.vv-cta.review { background: linear-gradient(135deg, #fff6e2, #fffbf2); border-color: #f2dfb2; color: #6b4a07; }
+.vv-cta.review small { color: #7c6431; }
+.vv-get { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 700;
+  background: linear-gradient(135deg, #1a6fd6, #1259b8); color: #fff; text-decoration: none; }
+.vv-get i { color: #ffd257; }
+.vv-get:hover { color: #fff; filter: brightness(1.08); }
+.fee-pill { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; }
+.fee-pill.unpaid { background: var(--surface-2); color: var(--muted); border: 1px dashed #cfd6c8; }
+.fee-pill.paid { background: #e6f4ec; color: var(--primary); }
+@media (max-width: 420px) { .vv-steps li small { display: none; } }

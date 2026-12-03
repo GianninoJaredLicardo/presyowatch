@@ -7,7 +7,7 @@
   <div class="eyebrow">Welcome back,</div>
   <h4>{{ u.business_name or u.full_name }}</h4>
   <div class="sub"><i class="fa-solid fa-store"></i> {{ market.market_name if market else '' }}{% if u.business_address %} · {{ u.business_address }}{% endif %}
-    {% if u.is_verified_vendor %}<span class="ms-1">{{ verified() }}</span>{% elif u.vendor_status == 'pending' %}<span class="pill pending ms-1">Verification pending</span>{% endif %}</div>
+    {% if u.is_verified_vendor %}<span class="ms-1">{{ verified() }}</span>{% elif u.badge_paid_at %}<span class="pill pending ms-1">Badge under LGU review</span>{% endif %}</div>
   <div class="stat-row c3">
     {{ stat(listings|length, 'Listings') }}
     {{ stat(stats.rating if stats.rating is not none else '—', 'Rating') }}
@@ -16,10 +16,14 @@
 </div>
 
 {% if not u.is_verified_vendor %}
-<div class="spike-card warn center">
-  <div class="title" style="font-size:1.05rem">Get your Verified badge</div>
-  <p style="color:#5b5a12">Keep your prices up to date. Your LGU reviews new vendors and grants the badge.</p>
-</div>
+<a class="vv-cta {{ 'review' if u.badge_paid_at }}" href="{{ url_for('vendor.verification') }}">
+  <span class="vv-seal sm"><i class="fa-solid fa-certificate"></i><i class="fa-solid fa-{{ 'hourglass-half' if u.badge_paid_at else 'check' }}"></i></span>
+  <span class="flex-fill min-w-0">
+    {% if u.badge_paid_at %}<b>Your badge is under LGU review</b><small>Fee paid {{ u.badge_paid_at|localtime('%b %d') }} — we'll notify you once it's approved.</small>
+    {% else %}<b>Get your Verified badge</b><small>Pay the one-time ₱{{ '{:,.0f}'.format(badge_fee) }} fee and your LGU reviews your store.</small>{% endif %}
+  </span>
+  <i class="fa-solid fa-chevron-right"></i>
+</a>
 {% endif %}
 
 {% for l in flagged_items %}

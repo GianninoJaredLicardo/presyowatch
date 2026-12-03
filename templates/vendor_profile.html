@@ -29,7 +29,9 @@
     <a class="edit-btn" href="{{ url_for('auth.edit_account') }}" aria-label="Edit profile"><i class="fa-regular fa-pen-to-square"></i></a>
     <div class="store-avatar">{{ ((u.business_name or u.full_name or '?')[:1])|upper }}</div>
     <h5>{{ u.business_name or u.full_name }}</h5>
-    {% if u.is_verified_vendor %}{{ verified() }}{% else %}<span class="pill pending">Verification pending</span>{% endif %}
+    {% if u.is_verified_vendor %}{{ verified() }}
+    {% elif u.badge_paid_at %}<a class="pill pending" href="{{ url_for('vendor.verification') }}">Badge under LGU review</a>
+    {% else %}<a class="vv-get" href="{{ url_for('vendor.verification') }}"><i class="fa-solid fa-certificate"></i> Get verified</a>{% endif %}
     <div class="small text-muted mt-2"><i class="fa-solid fa-location-dot"></i> {{ [market.market_name if market else none, u.business_address, u.city]|select|join(' · ') or 'No location yet' }}</div>
   </div>
 </div>

@@ -198,6 +198,11 @@ def reset_password(user_id):
 @admin_required
 def verify_vendor(user_id):
     user = User.get_or_404(user_id)
+    if user.role != "vendor":
+        abort(404)
+    if not user.badge_paid_at and not user.is_verified_vendor:
+        flash(f"{user.business_name or user.full_name} hasn't paid the verification fee yet.", "warning")
+        return redirect(url_for("admin.users"))
     user.is_verified_vendor = True
     user.vendor_status = "active"
     user.vendor_verified_at = datetime.utcnow()

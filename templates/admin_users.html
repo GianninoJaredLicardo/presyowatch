@@ -59,8 +59,9 @@
             {% if u.role == 'vendor' %}
               <span class="text-truncate">{{ u.market_label or 'No market' }}</span>
               {% if u.is_verified_vendor %}<span class="au-chip ok"><i class="fa-solid fa-certificate"></i> Verified</span>
+              {% elif not u.badge_paid_at %}<span class="au-chip" title="Waiting for the vendor to pay the verification fee"><i class="fa-solid fa-hourglass-half"></i> Fee unpaid</span>
               {% else %}
-              <form method="POST" action="{{ url_for('admin.verify_vendor', user_id=u.user_id) }}" class="d-inline">
+              <form method="POST" action="{{ url_for('admin.verify_vendor', user_id=u.user_id) }}" class="d-inline" title="Verification fee paid">
                 <button class="au-chip link" type="submit"><i class="fa-solid fa-certificate"></i> Grant badge</button>
               </form>
               {% endif %}
