@@ -17,7 +17,7 @@
   <div class="small mt-1" style="opacity:.8">Renews {{ sub.renews_at|localtime('%b %d, %Y') }}</div>
   <div class="d-flex justify-content-between mt-3">
     <button class="btn-pw-outline" type="button" data-bs-toggle="collapse" data-bs-target="#plans">Upgrade Plan</button>
-    <form method="POST" action="{{ url_for('lgu.renew_subscription') }}"><button class="btn-yellow" type="submit">{% if paymongo_enabled %}Pay &amp; Renew{% else %}Renew Now{% endif %}</button></form>
+    <form method="POST" action="{{ url_for('lgu.renew_subscription') }}"><button class="btn-yellow" type="submit">Pay &amp; Renew</button></form>
   </div>
 </div>
 
@@ -28,13 +28,13 @@
     <form method="POST" action="{{ url_for('lgu.change_plan') }}" class="row-line">
       <input type="hidden" name="plan" value="{{ key }}">
       <div><b>{{ p.name }}</b><br><small class="text-muted">₱{{ '{:,}'.format(p.price) }}/{{ p.period }}</small></div>
-      {% if key == sub.plan %}<span class="pill green">Current</span>{% else %}<button class="btn-pw btn-sm-pw" type="submit">{% if paymongo_enabled %}Pay &amp; Switch{% else %}Switch{% endif %}</button>{% endif %}
+      {% if key == sub.plan %}<span class="pill green">Current</span>{% else %}<button class="btn-pw btn-sm-pw" type="submit">Pay &amp; Switch</button>{% endif %}
     </form>
     {% endfor %}
     {% if paymongo_enabled %}
     <div class="small-note mt-2"><i class="fa-solid fa-lock"></i> You'll complete a test payment on {{ gateway_label }} (GCash, Maya or card). No real money is charged. The new plan starts once payment is confirmed.</div>
     {% else %}
-    <div class="small-note mt-2">Payments are simulated in this build — no real charge is made.</div>
+    <div class="small-note mt-2"><i class="fa-solid fa-qrcode"></i> You'll pay by scanning a test QR code (simulated). No real money is charged.</div>
     {% endif %}
   </div>
 </div>
@@ -104,4 +104,82 @@
 <form method="POST" action="{{ url_for('lgu.cancel_subscription') }}" onsubmit="return confirm('Cancel your subscription?')">
   <button class="btn-danger-soft btn-block" type="submit">Cancel Subscription</button>
 </form>
+
+{% if sim %}
+<!-- Simulated QR checkout -->
+<div class="qrpay" id="qrPay" role="dialog" aria-modal="true" aria-labelledby="qrPayTitle"
+     data-status="{{ url_for('lgu.sim_payment_status', payment_id=sim.payment_id) }}"
+     data-done="{{ url_for('lgu.payment_return', payment_id=sim.payment_id) }}" data-seconds="{{ sim.seconds_left }}">
+  <div class="qrpay-card">
+    <div class="qrpay-head">
+      <span class="qrpay-flag"><i class="fa-solid fa-flask"></i> Simulated payment</span>
+      <form method="POST" action="{{ url_for('lgu.sim_payment_cancel', payment_id=sim.payment_id) }}">
+        <button class="qrpay-x" type="submit" aria-label="Cancel payment"><i class="fa-solid fa-xmark"></i></button>
+      </form>
+    </div>
+    <div id="qrPayWaiting">
+      <h5 id="qrPayTitle">Scan to pay</h5>
+      <div class="qrpay-amount">₱{{ '{:,.2f}'.format(sim.amount|float) }}</div>
+      <div class="qrpay-sub">{{ sim.plan_info.name }} Plan · {{ 'Renewal' if sim.purpose == 'renew' else 'Plan change' }}</div>
+      <div class="qrpay-qr">
+        <img src="{{ url_for('lgu.sim_payment_qr', payment_id=sim.payment_id) }}" alt="Payment QR code" width="210" height="210">
+        <span class="qrpay-qr-badge">QR Ph · TEST</span>
+      </div>
+      <ol class="qrpay-steps">
+        <li>Open your phone's camera</li>
+        <li>Scan the QR code</li>
+        <li>Tap <b>Pay</b> on your phone</li>
+      </ol>
+      <div class="qrpay-status"><span class="notif-spin"></span> Waiting for payment… <b id="qrPayTimer"></b></div>
+      <form method="POST" action="{{ url_for('lgu.sim_payment_simulate', payment_id=sim.payment_id) }}" class="mt-2">
+        <button class="qrpay-sim" type="submit"><i class="fa-solid fa-mobile-screen-button"></i> No phone? Simulate scan</button>
+      </form>
+    </div>
+    <div id="qrPayDone" hidden class="text-center">
+      <span class="qrpay-check"><i class="fa-solid fa-check"></i></span>
+      <h5>Payment received</h5>
+      <div class="qrpay-sub">Updating your subscription…</div>
+    </div>
+    <div id="qrPayExpired" hidden class="text-center">
+      <span class="qrpay-check warn"><i class="fa-solid fa-clock"></i></span>
+      <h5>QR code expired</h5>
+      <div class="qrpay-sub mb-3">Nothing was paid.</div>
+      <a class="btn-pw btn-block" href="{{ url_for('lgu.subscription') }}">Close</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if sim %}
+<script>
+(() => {
+  const box = document.getElementById('qrPay');
+  document.body.classList.add('acct-out-open');
+  let left = parseInt(box.dataset.seconds, 10) || 0;
+  const timer = document.getElementById('qrPayTimer');
+  const show = (id) => ['qrPayWaiting', 'qrPayDone', 'qrPayExpired'].forEach((x) => { document.getElementById(x).hidden = x !== id; });
+  const fmt = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  timer.textContent = fmt(left);
+  const tick = setInterval(() => { left = Math.max(0, left - 1); timer.textContent = fmt(left); if (!left) { clearInterval(tick); } }, 1000);
+  let stopped = false;
+  async function poll() {
+    if (stopped) return;
+    try {
+      const r = await fetch(box.dataset.status, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const d = await r.json();
+      if (d.status === 'paid') {
+        stopped = true; clearInterval(tick); show('qrPayDone');
+        setTimeout(() => { location.href = box.dataset.done; }, 1600);
+        return;
+      }
+      if (d.status === 'expired' || d.status === 'cancelled') { stopped = true; clearInterval(tick); show('qrPayExpired'); return; }
+    } catch (e) {}
+    setTimeout(poll, 2000);
+  }
+  poll();
+})();
+</script>
+{% endif %}
 {% endblock %}

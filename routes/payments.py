@@ -46,3 +46,31 @@ def xendit_webhook():
             current_app.logger.exception("Xendit webhook: could not confirm invoice %s", invoice_id)
             return {"error": "retry later"}, 500  # Xendit retries failed callbacks
     return {"received": True}, 200
+
+
+# ---- simulated QR payment (test checkout, no real money) ------------------------------------
+@bp.route("/sim/<token>", methods=["GET", "POST"])
+def sim_pay(token):
+    """Opened by scanning the QR on the LGU subscription page. Works without logging in on the phone."""
+    from flask import render_template
+    from config import PLANS
+    from models import User
+    from routes.lgu import complete_sim_payment, sim_expired
+    if len(token) < 16:
+        return render_template("sim_pay.html", state="invalid"), 404
+    payment = Payment.first(sim_token=token)
+    if payment is None or payment.provider != "simulated":
+        return render_template("sim_pay.html", state="invalid"), 404
+    office = User.get(payment.user_id)
+    ctx = {"payment": payment, "plan": PLANS.get(payment.plan, {}),
+           "office": (office.org_name or office.full_name) if office else "LGU"}
+    if request.method == "POST" and payment.status == "pending":
+        if complete_sim_payment(payment):
+            return render_template("sim_pay.html", state="paid", just_paid=True, **ctx)
+    if payment.status == "paid":
+        return render_template("sim_pay.html", state="paid", **ctx)
+    if payment.status == "cancelled":
+        return render_template("sim_pay.html", state="cancelled", **ctx)
+    if sim_expired(payment):
+        return render_template("sim_pay.html", state="expired", **ctx)
+    return render_template("sim_pay.html", state="pending", **ctx)

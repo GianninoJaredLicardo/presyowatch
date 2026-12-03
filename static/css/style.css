@@ -1554,3 +1554,60 @@ body.acct-out-open { overflow: hidden; }
   color: #7a5200; font-size: .84rem;
 }
 .test-mode-bar i { margin-top: 2px; }
+
+/* ---- simulated QR checkout: pop-up on the LGU subscription page ---- */
+.qrpay {
+  position: fixed; inset: 0; z-index: 2500; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  background: rgba(16, 24, 16, .5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: acctFade .2s ease both;
+}
+.qrpay-card {
+  width: min(380px, 100%); padding: 16px 20px 20px; border-radius: 24px; background: #fff; text-align: center;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .45); animation: acctPop .32s cubic-bezier(.21, 1.02, .73, 1) both;
+}
+.qrpay-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.qrpay-flag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: #8a5a00; font-size: .72rem; font-weight: 800; }
+.qrpay-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--chip); color: var(--muted); }
+.qrpay-x:hover { background: var(--line-strong); color: var(--ink); }
+.qrpay-card h5 { margin: 4px 0 0; font-weight: 800; color: var(--title); }
+.qrpay-amount { font-size: 2.1rem; font-weight: 800; letter-spacing: -.02em; color: var(--title); line-height: 1.15; }
+.qrpay-sub { font-size: .84rem; color: var(--muted); }
+.qrpay-qr { position: relative; display: inline-block; margin: 14px auto 8px; padding: 12px; border-radius: 20px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 24px -14px rgba(16, 40, 24, .35); }
+.qrpay-qr img { display: block; width: 210px; height: 210px; image-rendering: pixelated; }
+.qrpay-qr-badge { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--title); color: #fff; font-size: .66rem; font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
+.qrpay-steps { display: flex; justify-content: center; gap: 6px; margin: 14px 0 10px; padding: 0; list-style: none; counter-reset: s; font-size: .72rem; color: var(--muted); }
+.qrpay-steps li { flex: 1; counter-increment: s; }
+.qrpay-steps li::before { content: counter(s); display: grid; place-items: center; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-dark); font-weight: 800; }
+.qrpay-status { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface-2); font-size: .84rem; font-weight: 600; color: var(--ink); }
+.qrpay-status b { font-variant-numeric: tabular-nums; color: var(--muted); }
+.qrpay-sim { border: 0; background: none; padding: 6px 10px; border-radius: 10px; font-size: .8rem; font-weight: 700; color: var(--primary); }
+.qrpay-sim:hover { background: var(--primary-soft); }
+.qrpay-check { display: inline-grid; place-items: center; width: 78px; height: 78px; margin: 18px 0 10px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 2rem; box-shadow: 0 0 0 10px var(--primary-soft); animation: acctPop .4s cubic-bezier(.21, 1.6, .5, 1) both; }
+.qrpay-check.warn { background: #d9830a; box-shadow: 0 0 0 10px var(--accent-soft); }
+
+/* ---- simulated wallet page (opened by scanning the QR) ---- */
+.simpay { max-width: 420px; margin: 8px auto 0; }
+.simpay-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.simpay-brand { font-weight: 800; color: var(--title); }
+.simpay-brand i { color: var(--primary); margin-right: 4px; }
+.simpay-flag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: #8a5a00; font-size: .72rem; font-weight: 800; }
+.simpay-card { padding: 22px 20px; border-radius: 24px; background: #fff; box-shadow: var(--shadow-md); }
+.simpay-card h5 { font-weight: 800; color: var(--title); margin: 6px 0; }
+.simpay-card p { color: var(--muted); font-size: .9rem; }
+.simpay-merchant { display: flex; align-items: center; gap: 12px; }
+.simpay-merchant small { display: block; font-size: .72rem; color: var(--muted); }
+.simpay-merchant b { color: var(--title); }
+.simpay-logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--primary-soft); }
+.simpay-logo img { width: 28px; height: 28px; }
+.simpay-amount { margin: 16px 0 8px; font-size: 2.3rem; font-weight: 800; letter-spacing: -.02em; color: var(--title); text-align: center; }
+.simpay-lines { margin-bottom: 16px; border-top: 1px dashed var(--line-strong); }
+.simpay-lines div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px dashed var(--line); font-size: .86rem; }
+.simpay-lines span { color: var(--muted); }
+.simpay-lines b { color: var(--ink); text-align: right; }
+.simpay-btn { padding: 14px; font-size: 1rem; }
+.simpay-note { margin: 12px 0 0; font-size: .76rem !important; text-align: center; }
+.simpay-icon { display: inline-grid; place-items: center; width: 74px; height: 74px; margin: 6px 0 8px; border-radius: 50%; font-size: 1.9rem; color: #fff; }
+.simpay-icon.good { background: var(--primary); box-shadow: 0 0 0 10px var(--primary-soft); }
+.simpay-icon.good.pop { animation: acctPop .45s cubic-bezier(.21, 1.6, .5, 1) both; }
+.simpay-icon.warn { background: #d9830a; box-shadow: 0 0 0 10px var(--accent-soft); }
+.simpay-icon.bad { background: var(--red); box-shadow: 0 0 0 10px var(--red-soft); }
+.simpay-ref { margin-top: 10px; font-size: .74rem; color: var(--muted); }

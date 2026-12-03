@@ -436,8 +436,9 @@ class Payment(Model):
         "plan": None,
         "amount": None,
         "checkout_id": None,            # Xendit invoice id or PayMongo checkout session id
-        "provider": "paymongo",         # xendit | paymongo
-        "status": "pending",          # pending | paid
+        "provider": "paymongo",         # xendit | paymongo | simulated (QR test checkout)
+        "sim_token": None,              # secret in the simulated checkout's QR code
+        "status": "pending",          # pending | paid | cancelled
         "method": None,
         "method_label": None,
         "last4": None,

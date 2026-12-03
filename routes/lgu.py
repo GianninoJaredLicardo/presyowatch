@@ -489,6 +489,8 @@ def finalize_payment(payment):
     True when paid (now or earlier), False while still unpaid."""
     if payment.status == "paid":
         return True
+    if payment.provider == "simulated":
+        return False  # paid only when the QR is scanned and confirmed (complete_sim_payment)
     details = gateway.module(payment.provider).fetch_paid_details(payment.checkout_id)
     if not details:
         return False
@@ -496,6 +498,86 @@ def finalize_payment(payment):
                      paymongo_payment_id=details["payment_id"]):
         _apply_subscription(User.get(payment.user_id), payment.purpose, payment.plan, paid_with=details)
     return True
+
+
+SIM_MINUTES = 10  # how long a simulated QR stays valid
+SIM_LABEL = "QR Ph"
+
+
+def sim_expired(payment):
+    return payment.created_at < datetime.utcnow() - timedelta(minutes=SIM_MINUTES)
+
+
+def complete_sim_payment(payment):
+    """Marks a simulated QR payment paid and applies it (once). Returns True if it is paid."""
+    if payment.status == "paid":
+        return True
+    if payment.status != "pending" or sim_expired(payment):
+        return False
+    details = {"method": "qr", "label": SIM_LABEL, "last4": None, "payment_id": f"SIM-{payment.payment_id}"}
+    if payment.claim(method="qr", method_label=SIM_LABEL, paymongo_payment_id=details["payment_id"]):
+        _apply_subscription(User.get(payment.user_id), payment.purpose, payment.plan, paid_with=details)
+    return True
+
+
+def _start_sim_payment(purpose, plan_key):
+    """No payment provider configured: open the simulated QR checkout on the subscription page."""
+    import secrets
+    plan = PLANS[plan_key]
+    for old in Payment.find(user_id=current_user.user_id, status="pending"):
+        if old.provider == "simulated":  # only one open QR at a time
+            old.status = "cancelled"
+            old.save()
+    payment = Payment(user_id=current_user.user_id, purpose=purpose, plan=plan_key, amount=plan["price"],
+                      provider="simulated", sim_token=secrets.token_urlsafe(18)).save()
+    return redirect(url_for("lgu.subscription", pay=payment.payment_id), code=303)
+
+
+def _own_sim_payment(payment_id):
+    payment = Payment.get_or_404(payment_id)
+    if payment.user_id != current_user.user_id or payment.provider != "simulated":
+        abort(404)
+    return payment
+
+
+@bp.route("/subscription/payments/<int:payment_id>/qr.png")
+@lgu_admin_only
+def sim_payment_qr(payment_id):
+    payment = _own_sim_payment(payment_id)
+    url = public_base_url().rstrip("/") + url_for("payments.sim_pay", token=payment.sim_token)
+    return Response(generate_qr_bytes(url), mimetype="image/png", headers={"Cache-Control": "no-store"})
+
+
+@bp.route("/subscription/payments/<int:payment_id>/status")
+@lgu_admin_only
+def sim_payment_status(payment_id):
+    payment = _own_sim_payment(payment_id)
+    status = payment.status
+    if status == "pending" and sim_expired(payment):
+        status = "expired"
+    return {"status": status}
+
+
+@bp.route("/subscription/payments/<int:payment_id>/simulate", methods=["POST"])
+@lgu_admin_only
+def sim_payment_simulate(payment_id):
+    """'Simulate scan' button: pay without a phone (for demos)."""
+    payment = _own_sim_payment(payment_id)
+    if not complete_sim_payment(payment):
+        flash("This QR code has expired. Please start the payment again.", "warning")
+        return redirect(url_for("lgu.subscription"))
+    return redirect(url_for("lgu.payment_return", payment_id=payment_id))
+
+
+@bp.route("/subscription/payments/<int:payment_id>/cancel", methods=["POST"])
+@lgu_admin_only
+def sim_payment_cancel(payment_id):
+    payment = _own_sim_payment(payment_id)
+    if payment.status == "pending":
+        payment.status = "cancelled"
+        payment.save()
+        flash("Payment cancelled. You weren't charged.", "info")
+    return redirect(url_for("lgu.subscription"))
 
 
 def _start_checkout(purpose, plan_key):
@@ -531,7 +613,7 @@ def subscription():
     if gateway.active():
         # Pick up payments finished after the user left the payment page (e.g. a slow GCash confirmation).
         for p in Payment.find(user_id=current_user.user_id, status="pending"):
-            if p.checkout_id and p.created_at >= now - timedelta(days=1):
+            if p.provider != "simulated" and p.checkout_id and p.created_at >= now - timedelta(days=1):
                 try:
                     if finalize_payment(p):
                         flash(f"Payment received — your {PLANS[p.plan]['name']} plan is active.", "success")
@@ -558,7 +640,19 @@ def subscription():
     return render_template(
         "lgu_subscription.html", sub=sub, plan=plan, plans=PLANS, days_left=max(0, (sub.renews_at - now).days),
         elapsed_pct=elapsed_pct, usage=usage, history=history, paymongo_enabled=bool(gateway.active()), gateway_label=gateway.label(gateway.active()),
+        sim=_open_sim_payment(), sim_minutes=SIM_MINUTES,
     )
+
+
+def _open_sim_payment():
+    """The simulated QR checkout to show as a pop-up (?pay=<id>), if it is still open."""
+    pid = request.args.get("pay", type=int)
+    p = Payment.get(pid) if pid else None
+    if p is None or p.user_id != current_user.user_id or p.provider != "simulated" or p.status != "pending" or sim_expired(p):
+        return None
+    p.plan_info = PLANS[p.plan]
+    p.seconds_left = max(0, int((p.created_at + timedelta(minutes=SIM_MINUTES) - datetime.utcnow()).total_seconds()))
+    return p
 
 
 @bp.route("/subscription/renew", methods=["POST"])
@@ -567,9 +661,7 @@ def renew_subscription():
     sub = _subscription()
     if gateway.active():
         return _start_checkout("renew", sub.plan)
-    _apply_subscription(current_user, "renew", sub.plan)
-    flash(f"{PLANS[sub.plan]['name']} plan renewed (simulated payment).", "success")
-    return redirect(url_for("lgu.subscription"))
+    return _start_sim_payment("renew", sub.plan)
 
 
 @bp.route("/subscription/plan", methods=["POST"])
@@ -580,9 +672,7 @@ def change_plan():
         abort(400)
     if gateway.active():
         return _start_checkout("plan", key)
-    _apply_subscription(current_user, "plan", key)
-    flash(f"Switched to the {PLANS[key]['name']} plan (simulated payment).", "success")
-    return redirect(url_for("lgu.subscription"))
+    return _start_sim_payment("plan", key)
 
 
 @bp.route("/subscription/payments/<int:payment_id>/done")
