@@ -184,7 +184,7 @@ def report_price():
             flash("Please choose one of that vendor's commodities.", "danger")
             return back
         if price is None or not price > 0:
-            flash("Enter a valid price per unit.", "danger")
+            flash("Enter a valid price.", "danger")
             return back
         try:
             report_date = _parse_date(request.form.get("report_date") or str(date.today()))
@@ -215,6 +215,14 @@ def report_price():
             current_user.user_id, product.product_id, market.market_id, price,
             report_date, photo_path, vendor.business_name or vendor.full_name,
         )
+        # Let the vendor know a shopper reported a price for their item (the shopper stays anonymous).
+        listed = float(listing.price) if listing.price else None
+        compare = (f" Your listed price is ₱{listed:,.2f}." if listed else "")
+        notify(vendor.user_id, f"Price reported for {listing.name}",
+               f"A shopper at {market.market_name} reported ₱{price:,.2f} on {report_date:%b %d, %Y}.{compare} "
+               "The LGU will review it.",
+               link="/vendor/prices", icon="tag",
+               tone="warn" if is_spike or (listed and abs(price - listed) >= 0.01) else "info")
         if is_spike:
             flash(
                 "Your report was submitted and automatically flagged for LGU review "
@@ -231,7 +239,7 @@ def report_price():
         listings_by_vendor.setdefault(l.vendor_id, []).append(l)
     vendor_options = [
         {"id": v.user_id, "market_id": v.market_id, "name": v.business_name or v.full_name or f"Vendor #{v.user_id}",
-         "items": [{"id": l.listing_id, "name": l.name, "unit": l.unit or "unit", "price": l.price}
+         "items": [{"id": l.listing_id, "name": l.name, "price": l.price}
                    for l in sorted(listings_by_vendor.get(v.user_id, []), key=lambda l: (l.name or "").lower())]}
         for v in vendors if v.market_id in markets
     ]

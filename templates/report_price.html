@@ -30,7 +30,7 @@
     </select>
   </div>
   <div class="field">
-    <label class="form-label" for="rpPrice">Price per unit <span class="fl-opt" id="rpUnit"></span></label>
+    <label class="form-label" for="rpPrice">Price</label>
     <input class="input-pw" id="rpPrice" type="number" step="0.01" min="0.01" name="price" placeholder="₱" required>
     <div class="small-note mt-1" id="rpListed" hidden></div>
   </div>
@@ -52,7 +52,7 @@
   <div class="row-line">
     <div>
       <div class="fw-semibold">{{ r.commodity_name if r.commodity_name else (r.product.product_name if r.product else '—') }}</div>
-      <small class="text-muted">₱{{ r.price|peso }}/{{ r.unit if r.unit else (r.product.unit if r.product else 'unit') }} — {{ r.market_name if r.market_name else '—' }}</small>
+      <small class="text-muted">₱{{ r.price|peso }} — {{ r.market_name if r.market_name else '—' }}</small>
     </div>
     {{ status_pill(r.status) }}
   </div>
@@ -70,7 +70,6 @@
   const vendor = document.getElementById('rpVendor');
   const item = document.getElementById('rpItem');
   const price = document.getElementById('rpPrice');
-  const unit = document.getElementById('rpUnit');
   const listed = document.getElementById('rpListed');
   const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -113,9 +112,8 @@
   function showItem() {
     const v = vendors.find((x) => String(x.id) === vendor.value);
     const it = v && v.items.find((x) => String(x.id) === item.value);
-    unit.textContent = it ? 'per ' + it.unit : '';
     listed.hidden = !(it && it.price);
-    if (it && it.price) listed.textContent = "Vendor's listed price: " + peso(it.price) + ' / ' + it.unit;
+    if (it && it.price) listed.textContent = "Vendor's listed price: " + peso(it.price);
   }
 
   market.addEventListener('change', () => {
@@ -132,7 +130,7 @@
     const items = v ? v.items : [];
     fill(item, !v ? 'Choose a vendor first'
       : items.length ? 'Search or select a commodity' : 'This vendor has no commodities listed yet',
-      items.map((i) => [i.id, i.name, (i.price ? peso(i.price) + ' / ' : 'per ') + i.unit]));
+      items.map((i) => [i.id, i.name, i.price ? peso(i.price) : '']));
     showItem();
   });
 
