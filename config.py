@@ -62,26 +62,43 @@ class Config:
     RECENT_WINDOW_DAYS = 14
 
 
-# LGU subscription plans (payments are simulated; no real gateway is connected).
+# LGU subscription plans. Each billing period is a tier with its own limits and features.
+#   limits: None = unlimited.  access: features this tier can use (see PLAN_FEATURES for labels).
+# Everything not listed in PLAN_FEATURES (dashboard, report verification, price-spike alerts,
+# vendor management, flagged vendors, SRP single-price edits, price comparison) is in every plan.
 PLANS = {
     "monthly": {
-        "name": "Monthly", "price": 999, "days": 30, "period": "month", "markets": 5,
-        "features": ["Full price monitoring", "Up to 5 markets", "PDF/CSV export",
-                     "Vendor management", "Unlimited reports", "Automated alerts", "LGU dashboard"],
-        "excluded": ["Priority support", "Custom branding"],
+        "name": "Basic", "billing": "Monthly", "price": 999, "days": 30, "period": "month",
+        "tagline": "For a single market office getting started",
+        "limits": {"markets": 3, "exports": 10, "log_days": 7},
+        "access": set(),
     },
     "quarterly": {
-        "name": "Quarterly", "price": 2499, "days": 91, "period": "quarter", "markets": 10,
-        "features": ["Full price monitoring", "Up to 10 markets", "PDF/CSV export",
-                     "Vendor management", "Unlimited reports", "Automated alerts",
-                     "LGU dashboard", "Priority support"],
-        "excluded": ["Custom branding"],
+        "name": "Standard", "billing": "Quarterly", "price": 2499, "days": 91, "period": "quarter",
+        "tagline": "For LGUs that coordinate with DTI",
+        "limits": {"markets": 10, "exports": 50, "log_days": 30},
+        "access": {"excel_export", "share_dti", "escalate_dti", "srp_upload", "qr_zip"},
     },
     "annual": {
-        "name": "Annual", "price": 8999, "days": 365, "period": "year", "markets": None,
-        "features": ["Full price monitoring", "Unlimited markets", "PDF/CSV export",
-                     "Vendor management", "Unlimited reports", "Automated alerts",
-                     "LGU dashboard", "Priority support", "Custom branding"],
-        "excluded": [],
+        "name": "Premium", "billing": "Annual", "price": 8999, "days": 365, "period": "year",
+        "tagline": "Everything, with no limits",
+        "limits": {"markets": None, "exports": None, "log_days": None},
+        "access": {"excel_export", "share_dti", "escalate_dti", "srp_upload", "qr_zip", "custom_threshold"},
     },
 }
+
+# Rows of the plan comparison table: (key, label, kind). kind "limit" reads PLANS[..]["limits"][key],
+# kind "feature" checks PLANS[..]["access"], kind "all" is included in every plan.
+PLAN_FEATURES = [
+    ("core", "Price monitoring dashboard, report verification and price-spike alerts", "all"),
+    ("vendors", "Vendor management, flagged vendors and price comparison", "all"),
+    ("markets", "Markets for QR codes and market reports", "limit"),
+    ("exports", "Report downloads per billing period", "limit"),
+    ("excel_export", "Excel (.xlsx) reports (PDF and CSV are in every plan)", "feature"),
+    ("share_dti", "Share reports with DTI", "feature"),
+    ("escalate_dti", "Escalate price spikes to DTI", "feature"),
+    ("srp_upload", "Update SRP baselines from Excel/CSV", "feature"),
+    ("qr_zip", "Download all market QR codes at once (.zip)", "feature"),
+    ("custom_threshold", "Custom price-spike threshold", "feature"),
+    ("log_days", "System log history", "limit"),
+]

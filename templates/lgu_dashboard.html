@@ -63,9 +63,13 @@
       
       <!-- NEW ESCALATE BUTTON -->
       {% if spike.status != 'escalated' %}
+{% if plan_allows('escalate_dti') %}
       <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=spike.alert_id) }}">
         <button class="btn-danger-soft btn-sm-pw" style="background:#ff9800; color:white;" type="submit">Escalate</button>
       </form>
+      {% else %}
+      <a class="lock-pill on-dark" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('escalate_dti') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('escalate_dti')|replace(' and ', ' / ') }}</a>
+      {% endif %}
       {% else %}
       <span class="pill" style="background:#ff9800; color:white; padding: 5px 10px; font-size: 0.8rem;">Escalated</span>
       {% endif %}

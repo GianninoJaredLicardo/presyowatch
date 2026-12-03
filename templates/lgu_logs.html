@@ -2,6 +2,8 @@
 {% block title %}System Logs — PresyoWatch{% endblock %}
 {% block content %}
 <h4 class="page-title">System Logs</h4>
+{% if log_days %}<div class="small text-muted mb-2"><i class="fa-solid fa-clock-rotate-left"></i> Showing the last {{ log_days }} days ({{ plan.name }} plan).
+  <a href="{{ url_for('lgu.subscription') }}#comparePlans">Upgrade</a> for longer history.</div>{% endif %}
 <div class="pw-card tint">
   {% for l in entries %}
   <div class="row-line small">

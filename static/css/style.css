@@ -1611,3 +1611,38 @@ body.acct-out-open { overflow: hidden; }
 .simpay-icon.warn { background: #d9830a; box-shadow: 0 0 0 10px var(--accent-soft); }
 .simpay-icon.bad { background: var(--red); box-shadow: 0 0 0 10px var(--red-soft); }
 .simpay-ref { margin-top: 10px; font-size: .74rem; color: var(--muted); }
+
+/* ---- subscription plans ---- */
+.plan-cards { display: grid; gap: 12px; }
+.plan-card { position: relative; padding: 18px 16px 16px; border-radius: 20px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.plan-card.is-current { border: 2px solid var(--primary); box-shadow: 0 12px 26px -16px rgba(31, 122, 69, .55); }
+.plan-card.is-best:not(.is-current) { border-color: #f3d38c; }
+.plan-badge { position: absolute; top: -10px; right: 16px; padding: 3px 10px; border-radius: 999px; background: var(--primary); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.plan-badge.gold { background: linear-gradient(135deg, #f2a93b, #d9830a); }
+.plan-name { font-size: 1.1rem; font-weight: 800; color: var(--title); }
+.plan-price { font-size: 1.6rem; font-weight: 800; color: var(--title); letter-spacing: -.02em; }
+.plan-price small { font-size: .85rem; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 2px; }
+.plan-tag { font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
+.plan-list { list-style: none; margin: 0 0 14px; padding: 10px 0 0; border-top: 1px dashed var(--line-strong); }
+.plan-list li { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; font-size: .84rem; color: var(--ink); }
+.plan-list li i { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: .62rem; background: var(--primary-soft); color: var(--primary-dark); }
+.plan-list li.no { color: #a3ab9e; }
+.plan-list li.no i { background: #f1f1ef; color: #b5bdb0; }
+.plan-list b { color: var(--title); }
+.plan-current { padding: 10px; border-radius: 12px; text-align: center; font-weight: 700; font-size: .88rem; background: var(--primary-soft); color: var(--primary-dark); }
+
+/* ---- locked features ---- */
+.lock-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  font-size: .72rem; font-weight: 700; text-decoration: none; color: #8a5a00; background: var(--accent-soft); border: 1px solid #f3d38c;
+}
+.lock-pill:hover { color: #6b4500; background: #ffefd2; }
+.lock-pill.on-dark { background: rgba(255, 255, 255, .9); }
+.chip-locked { color: #a3ab9e !important; background: #f3f4f1 !important; border-style: dashed !important; text-decoration: none; }
+.chip-locked i { font-size: .7rem; margin-right: 3px; }
+.btn-tiny.locked { background: #f1f1ef; color: #8b9386; border: 1px dashed #cfd5c8; }
+.locked-card { background: #fafaf8 !important; }
+.qr-locked { display: grid; place-items: center; gap: 4px; aspect-ratio: 1; margin-bottom: 8px; border-radius: 12px; background: #f1f1ef; color: #a3ab9e; }
+.qr-locked i { font-size: 1.6rem; }
+.qr-locked small { font-size: .72rem; }
+select.input-pw:disabled { opacity: .6; cursor: not-allowed; }

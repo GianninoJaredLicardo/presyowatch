@@ -23,9 +23,10 @@
 
 <form method="POST" action="{{ url_for('lgu.save_system_settings') }}" class="pw-card">
   <div class="card-title">⚙ System Settings</div>
-  <div class="small text-muted mb-1 ms-2">Price Spike Threshold (%)</div>
+  <div class="small text-muted mb-1 ms-2 d-flex justify-content-between align-items-center">Price Spike Threshold (%)
+    {% if not plan_allows('custom_threshold') %}<a class="lock-pill" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('custom_threshold') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('custom_threshold')|replace(' and ', ' / ') }}</a>{% endif %}</div>
   <div class="field">
-    <select class="input-pw" name="spike_threshold" onchange="this.form.submit()">
+    <select class="input-pw" name="spike_threshold" onchange="this.form.submit()" {{ 'disabled' if not plan_allows('custom_threshold') }}>
       {% for t in [10, 15, 20, 25, 30, 40, 50] %}<option value="{{ t }}" {{ 'selected' if settings.spike_threshold == t }}>{{ t }}%</option>{% endfor %}
       {% if settings.spike_threshold not in [10, 15, 20, 25, 30, 40, 50] %}<option value="{{ settings.spike_threshold }}" selected>{{ '%g'|format(settings.spike_threshold) }}%</option>{% endif %}
     </select>

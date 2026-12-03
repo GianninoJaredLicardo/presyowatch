@@ -18,7 +18,7 @@
   <div class="spike-actions">
     <form method="POST" action="{{ url_for('lgu.acknowledge_alert', alert_id=a.alert_id) }}"><button class="btn-tiny y w-100" {{ 'disabled' if a.status != 'open' }}>Acknowledge</button></form>
     <form method="POST" action="{{ url_for('lgu.resolve_alert', alert_id=a.alert_id) }}"><button class="btn-tiny g w-100">Resolve</button></form>
-    <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=a.alert_id) }}"><button class="btn-tiny r w-100" {{ 'disabled' if a.status == 'escalated' }}>Escalate</button></form>
+    <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=a.alert_id) }}">{% if plan_allows('escalate_dti') %}<button class="btn-tiny r w-100" {{ 'disabled' if a.status == 'escalated' }}>Escalate</button>{% else %}<button class="btn-tiny w-100 locked" type="submit" title="Available on {{ plans_with('escalate_dti') }}"><i class="fa-solid fa-lock"></i> Escalate</button>{% endif %}</form>
   </div>
 </div>
 {% else %}
@@ -44,12 +44,24 @@
   </div>
   <div class="chips justify-content-center" id="typeChips">
     {% for v, t in [('pdf', 'PDF'), ('csv', 'CSV'), ('xlsx', 'EXCEL')] %}
+    {% if v == 'xlsx' and not plan_allows('excel_export') %}
+    <a class="chip chip-locked" href="{{ url_for('lgu.subscription') }}#comparePlans" style="border-radius:8px;padding:8px 18px" title="Excel reports are on {{ plans_with('excel_export') }}"><i class="fa-solid fa-lock"></i> {{ t }}</a>
+    {% else %}
     <label class="chip {{ 'active' if v == 'pdf' }}" style="border-radius:8px;padding:8px 22px"><input type="radio" name="file_type" value="{{ v }}" hidden {{ 'checked' if v == 'pdf' }}> {{ t }}</label>
+    {% endif %}
     {% endfor %}
   </div>
+  {% if plan_allows('share_dti') %}
   <div class="switch-row"><span>Auto-send to DTI/DA</span>
     <label class="switch"><input type="checkbox" name="auto_send"><span class="track"></span></label></div>
-  <button class="btn-pw btn-block" type="submit">Generate Report</button>
+  {% else %}
+  <div class="switch-row"><span class="text-muted">Auto-send to DTI/DA</span> <a class="lock-pill" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('share_dti') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('share_dti')|replace(' and ', ' / ') }}</a></div>
+  {% endif %}
+  {% if exports_left is not none %}
+  <div class="small text-center mb-2 {{ 'text-danger fw-bold' if exports_left == 0 else 'text-muted' }}">
+    {{ exports_left }} of {{ plan_limit('exports') }} report downloads left this billing period</div>
+  {% endif %}
+  <button class="btn-pw btn-block" type="submit" {{ 'disabled' if exports_left == 0 }}>Generate Report</button>
 </form>
 
 <h5 class="page-title">Generated Reports</h5>

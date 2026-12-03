@@ -14,13 +14,26 @@
 
 <div class="stat-row c2">
   {% for m in markets %}
-  <div class="pw-card text-center" style="padding:12px">
+  {% set ok = covered is none or m.market_id in covered %}
+  <div class="pw-card text-center {{ 'locked-card' if not ok }}" style="padding:12px">
+    {% if ok %}
     <img src="{{ url_for('public.market_qr', market_id=m.market_id) }}" class="img-fluid mb-2" alt="QR code for {{ m.market_name }}">
+    {% else %}
+    <div class="qr-locked"><i class="fa-solid fa-lock"></i><small>Not covered by your plan</small></div>
+    {% endif %}
     <div class="fw-bold small">{{ m.market_name }}</div>
     <div class="text-muted small mb-2">{{ m.city }}</div>
-    <a class="btn-pw btn-sm-pw" href="{{ url_for('lgu.download_qr', market_id=m.market_id) }}">Download</a>
+    {% if ok %}<a class="btn-pw btn-sm-pw" href="{{ url_for('lgu.download_qr', market_id=m.market_id) }}">Download</a>
+    {% else %}<a class="lock-pill" href="{{ url_for('lgu.subscription') }}#comparePlans"><i class="fa-solid fa-arrow-up"></i> Upgrade</a>{% endif %}
   </div>
   {% endfor %}
 </div>
+{% if covered is not none %}
+<div class="small-note text-center mb-2">Your plan covers {{ covered|length }} of {{ markets|length }} markets.</div>
+{% endif %}
+{% if plan_allows('qr_zip') %}
 <a class="btn-pale btn-block" href="{{ url_for('lgu.download_all_qr') }}">Download all (.zip)</a>
+{% else %}
+<div class="text-center"><a class="lock-pill" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('qr_zip') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('qr_zip')|replace(' and ', ' / ') }} &middot; Download all (.zip)</a></div>
+{% endif %}
 {% endblock %}

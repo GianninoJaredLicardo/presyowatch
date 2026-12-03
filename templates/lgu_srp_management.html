@@ -8,6 +8,7 @@
 </div>
 <p class="small text-muted mb-3">The suggested retail prices PresyoWatch uses to flag overpricing and show shoppers the fair price.</p>
 
+{% if plan_allows('srp_upload') %}
 <!-- Upload a price list -->
 <form method="POST" action="{{ url_for('lgu.import_srp') }}" enctype="multipart/form-data" class="pw-card white srp-upload" id="srpUpload">
   <div class="d-flex align-items-start gap-3">
@@ -29,6 +30,19 @@
     <button class="btn-pw btn-sm-pw" type="submit" id="srpUploadBtn" disabled><i class="fa-solid fa-arrows-rotate"></i> Upload &amp; sync</button>
   </div>
 </form>
+{% else %}
+<div class="pw-card white srp-upload locked-card">
+  <div class="d-flex align-items-start gap-3">
+    <span class="srp-upload-icon"><i class="fa-solid fa-file-excel"></i></span>
+    <div class="flex-fill min-w-0">
+      <b class="d-block">Update prices from Excel or CSV</b>
+      <small class="text-muted">Upload a whole price list at once. Available on the {{ plans_with('srp_upload') }} plans;
+        on your plan you can still update one price at a time below.</small>
+    </div>
+  </div>
+  <div class="mt-2 text-end"><a class="lock-pill" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('srp_upload') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('srp_upload')|replace(' and ', ' / ') }}</a></div>
+</div>
+{% endif %}
 
 <!-- One price -->
 <details class="pw-card white srp-one">
@@ -103,7 +117,8 @@
 <script src="{{ url_for('static', filename='js/combo.js') }}"></script>
 <script>
 (() => {
-  // Upload: show the chosen file, allow drag & drop
+  // Upload: show the chosen file, allow drag & drop (only on plans with bulk upload)
+  if (document.getElementById('srpFile')) {
   const file = document.getElementById('srpFile'), drop = document.getElementById('srpDrop');
   const text = document.getElementById('srpDropText'), btn = document.getElementById('srpUploadBtn');
   const chosen = () => {
@@ -120,6 +135,7 @@
   document.getElementById('srpUpload').addEventListener('submit', () => {
     btn.disabled = true; btn.innerHTML = '<span class="notif-spin"></span> Syncing…';
   });
+  }
 
   // Single price: searchable commodity picker
   const one = document.getElementById('srpProduct');

@@ -10,54 +10,60 @@
 <div class="pw-card dark">
   <div class="d-flex justify-content-between"><small>Current Plan</small>
     <span class="pill" style="border-color:#222">{{ 'Active' if sub.status == 'active' else 'Cancelled' }}</span></div>
-  <h2 class="fw-bold mb-0" style="color:#fff">{{ plan.name }}</h2>
+  <h2 class="fw-bold mb-0" style="color:#fff">{{ plan.name }} <small class="fs-6" style="opacity:.75">· {{ plan.billing }}</small></h2>
   <div class="fs-4 fw-bold" style="color:var(--yellow)">₱{{ '{:,}'.format(plan.price) }} <small class="fs-6">/{{ plan.period }}</small></div>
   <div class="d-flex justify-content-between small mt-3"><span>Billing cycle</span><b>{{ days_left }} days left</b></div>
   <div class="progress-pw"><span style="width:{{ elapsed_pct }}%;background:var(--yellow)"></span></div>
   <div class="small mt-1" style="opacity:.8">Renews {{ sub.renews_at|localtime('%b %d, %Y') }}</div>
   <div class="d-flex justify-content-between mt-3">
-    <button class="btn-pw-outline" type="button" data-bs-toggle="collapse" data-bs-target="#plans">Upgrade Plan</button>
+    <a class="btn-pw-outline" href="#comparePlans">Compare Plans</a>
     <form method="POST" action="{{ url_for('lgu.renew_subscription') }}"><button class="btn-yellow" type="submit">Pay &amp; Renew</button></form>
   </div>
 </div>
 
-<div class="collapse" id="plans">
-  <div class="pw-card">
-    <div class="card-title">Choose a plan</div>
-    {% for key, p in plans.items() %}
-    <form method="POST" action="{{ url_for('lgu.change_plan') }}" class="row-line">
-      <input type="hidden" name="plan" value="{{ key }}">
-      <div><b>{{ p.name }}</b><br><small class="text-muted">₱{{ '{:,}'.format(p.price) }}/{{ p.period }}</small></div>
-      {% if key == sub.plan %}<span class="pill green">Current</span>{% else %}<button class="btn-pw btn-sm-pw" type="submit">Pay &amp; Switch</button>{% endif %}
-    </form>
-    {% endfor %}
-    {% if paymongo_enabled %}
-    <div class="small-note mt-2"><i class="fa-solid fa-lock"></i> You'll complete a test payment on {{ gateway_label }} (GCash, Maya or card). No real money is charged. The new plan starts once payment is confirmed.</div>
+<h5 class="page-title sm" id="comparePlans">Plans &amp; what they include</h5>
+<div class="plan-cards">
+  {% for key, p in plans.items() %}
+  <div class="plan-card {{ 'is-current' if key == sub.plan }} {{ 'is-best' if key == 'annual' }}">
+    {% if key == sub.plan %}<span class="plan-badge">Your plan</span>{% elif key == 'annual' %}<span class="plan-badge gold">Best value</span>{% endif %}
+    <div class="plan-name">{{ p.name }}</div>
+    <div class="plan-price">₱{{ '{:,}'.format(p.price) }}<small>/{{ p.period }}</small></div>
+    <div class="plan-tag">{{ p.tagline }}</div>
+    <ul class="plan-list">
+      {% for rkey, label, cells in rows %}
+      {% set v = cells[key] %}
+      <li class="{{ 'no' if v is sameas false }}">
+        <i class="fa-solid {{ 'fa-xmark' if v is sameas false else 'fa-check' }}"></i>
+        <span>{% if v is sameas true or v is sameas false %}{{ label }}{% else %}{{ label }}: <b>{{ v }}</b>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if key == sub.plan %}
+      <div class="plan-current"><i class="fa-solid fa-circle-check"></i> Current plan</div>
     {% else %}
-    <div class="small-note mt-2"><i class="fa-solid fa-qrcode"></i> You'll pay by scanning a test QR code (simulated). No real money is charged.</div>
+      <form method="POST" action="{{ url_for('lgu.change_plan') }}">
+        <input type="hidden" name="plan" value="{{ key }}">
+        <button class="btn-pw btn-block" type="submit">{{ 'Upgrade' if p.price > plan.price else 'Switch' }} to {{ p.name }}</button>
+      </form>
     {% endif %}
   </div>
+  {% endfor %}
 </div>
+{% if paymongo_enabled %}
+<div class="small-note mt-2"><i class="fa-solid fa-lock"></i> You'll complete a test payment on {{ gateway_label }} (GCash, Maya or card). No real money is charged. The new plan starts once payment is confirmed.</div>
+{% else %}
+<div class="small-note mt-2"><i class="fa-solid fa-qrcode"></i> You'll pay by scanning a test QR code (simulated). No real money is charged. The new plan starts once it's paid.</div>
+{% endif %}
 
-<div class="pw-card mt-3">
-  <div class="card-title" style="font-size:1.15rem">Your Plan Includes</div>
-  <div class="row">
-    {% for f in plan.features %}<div class="col-6 small mb-2"><i class="fa-solid fa-check" style="color:var(--primary)"></i> {{ f }}</div>{% endfor %}
-  </div>
-  {% if plan.excluded %}
-  <hr>
-  <div class="d-flex justify-content-between align-items-center"><b style="color:var(--title)">Not included in {{ plan.name }}</b>{% if plan.excluded %}<span class="pill pending" style="font-size:.65rem">Upgrade</span>{% endif %}</div>
-  {% for f in plan.excluded %}<div class="small mt-1 text-muted"><i class="fa-solid fa-xmark"></i> {{ f }}</div>{% endfor %}
-  {% endif %}
-</div>
-
-<h5 class="page-title sm">Usage This {{ plan.period|title }}</h5>
+<h5 class="page-title sm">Your usage on {{ plan.name }}</h5>
 <div class="pw-card tint">
   {% for u in usage %}
   <div class="mb-3">
     <div class="d-flex justify-content-between small"><span class="fst-italic">{{ u.label }}</span>
-      <span>{{ '{:,}'.format(u.value) }}{% if u.limit %} / {{ u.limit }}{% else %} · Unlimited{% endif %}</span></div>
-    <div class="progress-pw"><span style="width:{{ u.pct }}%"></span></div>
+      <span class="{{ 'text-danger fw-bold' if u.full }}">{{ '{:,}'.format(u.value) }}{% if u.limit %} / {{ u.limit }}{% else %} · {{ 'Unlimited' if loop.index <= 2 else '' }}{% endif %}</span></div>
+    {% if u.limit %}<div class="progress-pw"><span style="width:{{ u.pct }}%;{{ 'background:var(--red)' if u.full }}"></span></div>{% endif %}
+    {% if u.note %}<small class="text-muted">{{ u.note }} — upgrade to cover more.</small>{% endif %}
+    {% if u.full and loop.index == 2 %}<small class="text-danger">Limit reached. Downloads reset on {{ sub.renews_at|localtime('%b %d') }}, or upgrade for more.</small>{% endif %}
   </div>
   {% endfor %}
 </div>

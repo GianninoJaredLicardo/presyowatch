@@ -16,7 +16,7 @@ from models import (
     Payment, Subscription, User,
 )
 from utils.helpers import get_settings, latest_srp_by_product, log_action, refresh_rules_for_product, role_required, save_settings
-from utils import file_store, payment_gateway as gateway
+from utils import file_store, payment_gateway as gateway, plans
 from utils.notifications import notify, notify_role
 from utils.qr_generator import generate_qr_bytes, is_local_network_url, market_price_search_url, public_base_url
 from utils.report_generator import build_csv_report, build_pdf_report, build_xlsx_report
@@ -285,6 +285,8 @@ def srp_management():
 @lgu_only
 def import_srp():
     from utils.srp_import import apply_srp_file
+    if not plans.allows("srp_upload"):
+        return plans.upgrade_redirect("srp_upload", url_for("lgu.srp_management"))
     file = request.files.get("srp_file")
     if not file or not file.filename:
         flash("Please choose an Excel or CSV file.", "danger")
@@ -625,22 +627,25 @@ def subscription():
     left = max(0, (sub.renews_at - now).total_seconds())
     elapsed_pct = max(0, min(100, round(100 * (1 - left / total)))) if total else 100
 
-    limit = plan["markets"]
+    # Usage against this plan's limits (None = unlimited)
+    market_limit, export_limit = plan["limits"]["markets"], plan["limits"]["exports"]
+    markets_total = Market.count()
     usage = [
-        {"label": "Reports Submitted", "value": PriceReport.count(), "limit": None, "soft": 5000},
-        {"label": "Markets Monitored", "value": Market.count(), "limit": limit, "soft": limit or 1},
-        {"label": "QR Codes Generated", "value": sub.qr_generated, "limit": None, "soft": 100},
-        {"label": "Report Downloads", "value": ReportExport.count(generated_by=current_user.user_id),
-         "limit": None, "soft": 100},
+        {"label": "Markets covered", "value": min(markets_total, market_limit) if market_limit else markets_total,
+         "limit": market_limit, "note": f"{markets_total} markets in the system" if market_limit and markets_total > market_limit else ""},
+        {"label": "Report downloads this period", "value": plans.exports_used(), "limit": export_limit, "note": ""},
+        {"label": "QR codes downloaded", "value": sub.qr_generated or 0, "limit": None, "note": ""},
+        {"label": "Price reports in the system", "value": PriceReport.count(), "limit": None, "note": ""},
     ]
     for u in usage:
-        u["pct"] = min(100, round(100 * u["value"] / u["soft"])) if u["soft"] else 0
+        u["pct"] = min(100, round(100 * u["value"] / u["limit"])) if u["limit"] else 0
+        u["full"] = bool(u["limit"]) and u["value"] >= u["limit"]
 
     history = sorted(BillingRecord.find(user_id=current_user.user_id), key=lambda b: b.created_at, reverse=True)[:6]
     return render_template(
         "lgu_subscription.html", sub=sub, plan=plan, plans=PLANS, days_left=max(0, (sub.renews_at - now).days),
         elapsed_pct=elapsed_pct, usage=usage, history=history, paymongo_enabled=bool(gateway.active()), gateway_label=gateway.label(gateway.active()),
-        sim=_open_sim_payment(), sim_minutes=SIM_MINUTES,
+        sim=_open_sim_payment(), sim_minutes=SIM_MINUTES, rows=plans.comparison_rows(),
     )
 
 
@@ -800,7 +805,7 @@ def _manage_reports():
     exports.sort(key=lambda e: e.created_at, reverse=True)
     return render_template(
         "lgu_manage_reports.html", alerts=_open_alerts()[:20], markets=sorted(Market.all(), key=lambda m: m.market_name),
-        exports=exports[:10], today=today,
+        exports=exports[:10], today=today, exports_left=plans.exports_left(),
     )
 
 
@@ -883,6 +888,8 @@ def resolve_alert(alert_id):
 @bp.route("/alerts/<int:alert_id>/escalate", methods=["POST"])
 @lgu_only
 def escalate_alert(alert_id):
+    if not plans.allows("escalate_dti"):
+        return plans.upgrade_redirect("escalate_dti", request.referrer)
     return _alert_action(alert_id, "escalated", "escalated to DTI/DA")
 
 
@@ -909,6 +916,18 @@ def generate_report():
     market_id = request.form.get("market_id", type=int)
     market = Market.get(market_id) if market_id else None
     file_type = request.form.get("file_type", "pdf")
+    back = url_for("lgu.manage", tab="reports")
+    if file_type == "xlsx" and not plans.allows("excel_export"):
+        return plans.upgrade_redirect("excel_export", back)
+    if request.form.get("auto_send") and not plans.allows("share_dti"):
+        return plans.upgrade_redirect("share_dti", back)
+    covered = plans.allowed_market_ids()
+    if market and covered is not None and market.market_id not in covered:
+        return plans.upgrade_redirect("markets", back)
+    if plans.exports_left() == 0:
+        flash(f"You've used all {plans.limit('exports')} report downloads for this billing period on the "
+              f"{plans.plan()['name']} plan. They reset when your plan renews, or upgrade for more.", "warning")
+        return redirect(back)
     rows = _gather_export_rows(date_from, date_to, market.market_id if market else None)
 
     if file_type == "csv":
@@ -967,16 +986,19 @@ def download_report(export_id):
 @bp.route("/qr-codes")
 @lgu_only
 def qr_codes():
-    markets = sorted(Market.all(), key=lambda m: m.market_name)
+    markets = sorted(Market.all(), key=lambda m: m.market_name.lower())
     base = public_base_url()
     return render_template("lgu_qr_codes.html", markets=markets, qr_base=base,
-                           qr_local_only=is_local_network_url(base))
+                           qr_local_only=is_local_network_url(base), covered=plans.allowed_market_ids())
 
 
 @bp.route("/qr/<int:market_id>/download")
 @lgu_only
 def download_qr(market_id):
     market = Market.get_or_404(market_id)
+    covered = plans.allowed_market_ids()
+    if covered is not None and market_id not in covered:
+        return plans.upgrade_redirect("markets", url_for("lgu.qr_codes"))
     png = generate_qr_bytes(market_price_search_url(public_base_url(), market_id))
     _bump_qr(1)
     return send_file(io.BytesIO(png), mimetype="image/png", as_attachment=True,
@@ -986,8 +1008,11 @@ def download_qr(market_id):
 @bp.route("/qr/download-all")
 @lgu_only
 def download_all_qr():
+    if not plans.allows("qr_zip"):
+        return plans.upgrade_redirect("qr_zip", url_for("lgu.qr_codes"))
     buf = io.BytesIO()
-    markets = Market.all()
+    covered = plans.allowed_market_ids()
+    markets = [m for m in Market.all() if covered is None or m.market_id in covered]
     with zipfile.ZipFile(buf, "w") as zf:
         for m in markets:
             zf.writestr(f"qr-{m.market_name.replace(' ', '-').lower()}.png",
@@ -1016,7 +1041,12 @@ def profile():
 @lgu_only
 def save_system_settings():
     threshold = request.form.get("spike_threshold", type=float)
-    if threshold is None or not 1 <= threshold <= 200:
+    current = get_settings()["spike_threshold"]
+    if threshold is not None and threshold != current and not plans.allows("custom_threshold"):
+        return plans.upgrade_redirect("custom_threshold", url_for("lgu.profile"))
+    if threshold is None:
+        threshold = current
+    if not 1 <= threshold <= 200:
         flash("Spike threshold must be between 1 and 200.", "danger")
         return redirect(url_for("lgu.profile"))
     save_settings(
@@ -1032,5 +1062,8 @@ def save_system_settings():
 @bp.route("/logs")
 @lgu_only
 def logs():
-    entries = sorted(AuditLog.all(), key=lambda l: l.created_at, reverse=True)[:100]
-    return render_template("lgu_logs.html", entries=entries)
+    days = plans.limit("log_days")
+    since = datetime.utcnow() - timedelta(days=days) if days else None
+    entries = sorted((l for l in AuditLog.all() if since is None or l.created_at >= since),
+                     key=lambda l: l.created_at, reverse=True)[:100]
+    return render_template("lgu_logs.html", entries=entries, log_days=days, plan=plans.plan())

@@ -111,6 +111,11 @@ def create_app():
     app.jinja_env.globals["file_url"] = file_url
     app.jinja_env.globals["public_file_url"] = public_file_url
 
+    from utils import plans as _plans
+    app.jinja_env.globals["plan_allows"] = lambda feature: current_user.is_authenticated and _plans.allows(feature)
+    app.jinja_env.globals["plan_limit"] = _plans.limit
+    app.jinja_env.globals["plans_with"] = _plans.plans_with
+
     @app.errorhandler(413)
     def _too_large(_e):
         from flask import flash, redirect
