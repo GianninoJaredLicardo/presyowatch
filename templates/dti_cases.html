@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_spike_source.html" import spike_source with context %}
+{% from "_spike_actions.html" import spike_actions with context %}
 {% block title %}Cases — PresyoWatch{% endblock %}
 {% block content %}
 {% set labels = {'new': ('New', 'blue'), 'investigating': ('Investigating', 'pending'), 'closed': ('Closed', 'gray')} %}
@@ -75,6 +76,7 @@
         </form>
         {% endif %}
       </div>
+      <div class="dti-enforce mt-2">{{ spike_actions(a) }}</div>
       <details class="dti-close mt-2">
         <summary><i class="fa-solid fa-circle-check"></i> Close case</summary>
         <form method="POST" action="{{ url_for('dti.update_case', alert_id=a.alert_id) }}" class="mt-2">

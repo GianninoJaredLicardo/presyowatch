@@ -1106,6 +1106,86 @@ def _alert_action(alert_id, status, label):
     return redirect(request.referrer or url_for("lgu.dashboard"))
 
 
+ENFORCE = {
+    "warn": "Price warning sent to the vendor",
+    "flag": "Item flagged for overpricing",
+    "suspend": "Vendor's stall suspended",
+    "dismiss": "Dismissed: price justified, no violation",
+}
+
+
+ENFORCE_ROLES = ("lgu_staff", "dti_da")  # LGU monitors the markets; DTI enforces price laws
+DTI_OUTCOME = {"warn": "notice_issued", "flag": "notice_issued", "suspend": "other", "dismiss": "price_justified"}
+
+
+@bp.route("/alerts/<int:alert_id>/enforce", methods=["POST"])
+def enforce_alert(alert_id):
+    """LGU or DTI enforcement on a price spike: act on the vendor directly, then close the alert."""
+    if not current_user.is_authenticated or current_user.role not in ENFORCE_ROLES:
+        abort(403)
+    alert = Alert.get_or_404(alert_id)
+    action = request.form.get("action")
+    back = redirect(request.referrer or url_for("lgu.dashboard"))
+    if action not in ENFORCE:
+        abort(400)
+    if alert.status == "resolved":
+        flash(f"This alert was already handled: {alert.enforcement or 'resolved'}.", "info")
+        return back
+    report = PriceReport.get(alert.report_id) if alert.report_id else None
+    vendor = User.get(alert.vendor_id) if alert.vendor_id else None
+    if vendor is None and report is not None and action != "dismiss":
+        vendor, _ = _report_target(report)
+    if action != "dismiss" and (vendor is None or vendor.role != "vendor"):
+        flash("This spike is a market-wide price with no single vendor to act on. Dismiss it or refer it to DTI.", "warning")
+        return back
+
+    note = request.form.get("note", "").strip()[:300] or None
+    now = datetime.utcnow()
+    name = (vendor.business_name or vendor.full_name) if vendor else None
+    if action in ("warn", "flag"):
+        if report is not None:
+            if report.vendor_id is None and vendor is not None:
+                report.vendor_id = vendor.user_id
+            summary = _act_on_vendor(report, "verified" if action == "warn" else "flagged", note)
+        else:
+            summary = None
+        if not summary:
+            notify(vendor.user_id, "Price warning from your LGU",
+                   f"Your price for {alert.product_name} (₱{float(alert.reported_price or 0):,.2f}) was detected as a price spike. "
+                   "Please review and adjust it." + (f" LGU note: {note}" if note else ""),
+                   link="/vendor/listings", icon="triangle-exclamation", tone="bad")
+    elif action == "suspend":
+        vendor.vendor_status, vendor.is_active_flag = "suspended", False
+        vendor.save()
+        notify(vendor.user_id, "Your vendor account was suspended",
+               f"Your LGU suspended your stall after a price spike on {alert.product_name} "
+               f"(₱{float(alert.reported_price or 0):,.2f}, {float(alert.spike_percent or 0):.0f}% above normal). "
+               "Contact your LGU office." + (f" LGU note: {note}" if note else ""), icon="ban", tone="bad")
+        log_action(current_user, "vendor_suspended", f"{name} · price spike alert #{alert_id}")
+
+    if report is not None and report.needs_review:  # the spike's report is decided too, so it leaves the queue
+        report.status = "flagged" if action == "flag" else "verified"
+        report.verified_by, report.verified_at = current_user.user_id, now
+        report.verification_notes = note
+        report.vendor_action = ENFORCE[action] + (f" ({name})" if name else "")
+        report.save()
+
+    alert.status, alert.is_resolved = "resolved", True
+    alert.resolved_by, alert.resolved_at = current_user.user_id, now
+    alert.enforcement = ENFORCE[action] + (f" ({name})" if name else "")
+    if current_user.role == "dti_da":  # a DTI case: close it with the matching outcome
+        from utils.helpers import localtime
+        alert.dti_status = "closed"
+        alert.dti_outcome = DTI_OUTCOME[action]
+        alert.dti_handled_by, alert.dti_updated_at = current_user.user_id, now
+        stamp = f"[{localtime(now, '%b %d, %Y')}] {alert.enforcement}" + (f": {note}" if note else "")
+        alert.dti_notes = f"{alert.dti_notes}\n{stamp}" if alert.dti_notes else stamp
+    alert.save()
+    log_action(current_user, f"alert_{action}", f"Alert #{alert_id}: {alert.product_name} · {alert.enforcement}")
+    flash(f"{alert.product_name} spike: {alert.enforcement}.", "success")
+    return back
+
+
 @bp.route("/alerts/<int:alert_id>/acknowledge", methods=["POST"])
 @lgu_only
 def acknowledge_alert(alert_id):

@@ -1920,3 +1920,23 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
   background: rgba(0,0,0,.06); color: inherit; }
 .spike-src a { color: inherit; text-decoration: underline; }
 .spike-src.dark { background: rgba(255,255,255,.22); }
+
+/* ---- Price spike: LGU enforcement buttons ---- */
+.sx-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #8a3b33; margin: 6px 0 6px; text-align: left; }
+.sx-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
+.sx-row form { margin: 0; display: flex; min-width: 0; }
+.sx-row.sub { margin-top: 7px; }
+.sx-btn { flex: 1; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 6px; border-radius: 11px;
+  font-size: .8rem; font-weight: 700; border: 1px solid transparent; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: filter .15s, transform .1s; }
+.sx-btn:hover { filter: brightness(.95); }
+.sx-btn:active { transform: scale(.97); }
+.sx-btn.warn { background: #e8a317; color: #fff; box-shadow: 0 3px 10px rgba(232,163,23,.28); }
+.sx-btn.flag { background: #d93a2b; color: #fff; box-shadow: 0 3px 10px rgba(217,58,43,.25); }
+.sx-btn.stop { background: #fff; color: #b3261e; border-color: #efb8b1; }
+.sx-btn.ghost { background: rgba(255,255,255,.85); color: #3b4339; border-color: #e3ddd6; font-weight: 600; font-size: .76rem; }
+.sx-btn.is-static { cursor: default; color: #b35c00; }
+.sx-btn.locked { color: #8a8f86; }
+.sx-note { font-size: .8rem; color: #6b5a4e; background: rgba(255,255,255,.7); border-radius: 10px; padding: 7px 10px; margin-top: 6px; text-align: left; }
+.dti-enforce { border-top: 1px dashed var(--line); padding-top: 8px; }
+.dti-enforce .sx-label { color: var(--muted); }

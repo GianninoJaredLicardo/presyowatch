@@ -298,6 +298,7 @@ class Alert(Model):
         "market_name": None,
         "vendor_name": None,             # the stall whose price spiked (or the source, e.g. LGU price monitoring)
         "vendor_id": None,               # set when the spike is from a registered vendor
+        "enforcement": None,             # what the LGU did about it (warned / flagged / suspended / dismissed)
         "reported_price": None,
         "baseline": None,
         "spike_percent": None,

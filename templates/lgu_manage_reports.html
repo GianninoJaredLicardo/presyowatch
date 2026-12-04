@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_spike_source.html" import spike_source with context %}
+{% from "_spike_actions.html" import spike_actions with context %}
 {% block title %}Alerts & Reports — PresyoWatch{% endblock %}
 {% block content %}
 {% set tab = 'reports' %}
@@ -17,11 +18,7 @@
     <div class="cell">Average<b>₱{{ a.baseline|peso }}/kg</b></div>
     <div class="cell">Spike<b class="red">+{{ '%.0f'|format(a.spike_percent or 0) }}%</b></div>
   </div>
-  <div class="spike-actions">
-    <form method="POST" action="{{ url_for('lgu.acknowledge_alert', alert_id=a.alert_id) }}"><button class="btn-tiny y w-100" {{ 'disabled' if a.status != 'open' }}>Acknowledge</button></form>
-    <form method="POST" action="{{ url_for('lgu.resolve_alert', alert_id=a.alert_id) }}"><button class="btn-tiny g w-100">Resolve</button></form>
-    <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=a.alert_id) }}">{% if plan_allows('escalate_dti') %}<button class="btn-tiny r w-100" {{ 'disabled' if a.status == 'escalated' }}>Escalate</button>{% else %}<button class="btn-tiny w-100 locked" type="submit" title="Available on {{ plans_with('escalate_dti') }}"><i class="fa-solid fa-lock"></i> Escalate</button>{% endif %}</form>
-  </div>
+  {{ spike_actions(a) }}
 </div>
 {% else %}
 <div class="pw-card text-center text-muted">No open alerts. 🎉</div>

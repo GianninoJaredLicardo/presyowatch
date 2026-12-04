@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_spike_source.html" import spike_source with context %}
+{% from "_spike_actions.html" import spike_actions with context %}
 {% from "_ui.html" import stat, compare_cta %}
 {% block title %}Dashboard — PresyoWatch{% endblock %}
 {% block content %}
@@ -52,32 +53,7 @@
     <p>{{ spike.product_name }} at {{ spike.market_name }}: ₱{{ spike.reported_price|peso }}<br>
        — {{ '%.0f'|format(spike.spike_percent or 0) }}% above normal ({{ spike.status }})</p>
     <p class="mb-2">{{ spike_source(spike) }}</p>
-    <div class="d-flex justify-content-around gap-1 flex-wrap">
-      {% if spike.status == 'open' %}
-      <form method="POST" action="{{ url_for('lgu.acknowledge_alert', alert_id=spike.alert_id) }}">
-        <button class="btn-yellow btn-sm-pw" type="submit">Acknowledge</button>
-      </form>
-      {% elif spike.status in ('acknowledged', 'escalated') %}
-      <form method="POST" action="{{ url_for('lgu.resolve_alert', alert_id=spike.alert_id) }}">
-        <button class="btn-yellow btn-sm-pw" type="submit">Resolve</button>
-      </form>
-      {% endif %}
-      
-      <!-- NEW ESCALATE BUTTON -->
-      {% if spike.status != 'escalated' %}
-{% if plan_allows('escalate_dti') %}
-      <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=spike.alert_id) }}">
-        <button class="btn-danger-soft btn-sm-pw" style="background:#ff9800; color:white;" type="submit">Escalate</button>
-      </form>
-      {% else %}
-      <a class="lock-pill on-dark" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('escalate_dti') }}"><i class="fa-solid fa-lock"></i> {{ plans_with('escalate_dti')|replace(' and ', ' / ') }}</a>
-      {% endif %}
-      {% else %}
-      <span class="pill" style="background:#ff9800; color:white; padding: 5px 10px; font-size: 0.8rem;">Escalated</span>
-      {% endif %}
-      
-      <a class="btn-red btn-sm-pw" href="{{ url_for('lgu.report_detail', report_id=spike.report_id) }}">View Details</a>
-    </div>
+    {{ spike_actions(spike) }}
   </div>
   {% endfor %}
 {% else %}
