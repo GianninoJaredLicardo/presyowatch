@@ -120,7 +120,7 @@ def apply_price_file(raw, filename, user, default_market_id=None, default_date=N
         report.spike_percent = pct
         if is_spike:
             report.is_spike = True
-            Alert(report_id=report.report_id, message=reason, severity="high" if pct >= 50 else "medium",
+            Alert(report_id=report.report_id, message=reason, vendor_name=SOURCE, severity="high" if pct >= 50 else "medium",
                   product_name=product.product_name, market_name=market.market_name, reported_price=price,
                   baseline=round(baseline, 2), spike_percent=pct, status="open").save()
             spikes.append(f"{product.product_name} at {market.market_name} (+{pct:.0f}%)")

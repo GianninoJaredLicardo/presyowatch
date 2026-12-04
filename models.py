@@ -296,6 +296,8 @@ class Alert(Model):
         "status": "open",               # open | acknowledged | escalated | resolved
         "product_name": None,
         "market_name": None,
+        "vendor_name": None,             # the stall whose price spiked (or the source, e.g. LGU price monitoring)
+        "vendor_id": None,               # set when the spike is from a registered vendor
         "reported_price": None,
         "baseline": None,
         "spike_percent": None,

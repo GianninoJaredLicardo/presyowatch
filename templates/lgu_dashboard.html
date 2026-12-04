@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_spike_source.html" import spike_source with context %}
 {% from "_ui.html" import stat, compare_cta %}
 {% block title %}Dashboard — PresyoWatch{% endblock %}
 {% block content %}
@@ -50,6 +51,7 @@
     <div class="title">Price Spike Detected!</div>
     <p>{{ spike.product_name }} at {{ spike.market_name }}: ₱{{ spike.reported_price|peso }}<br>
        — {{ '%.0f'|format(spike.spike_percent or 0) }}% above normal ({{ spike.status }})</p>
+    <p class="mb-2">{{ spike_source(spike) }}</p>
     <div class="d-flex justify-content-around gap-1 flex-wrap">
       {% if spike.status == 'open' %}
       <form method="POST" action="{{ url_for('lgu.acknowledge_alert', alert_id=spike.alert_id) }}">

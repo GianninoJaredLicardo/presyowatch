@@ -1916,3 +1916,7 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .rv-decided.flagged { background: var(--accent-soft); color: #8a5a00; }
 .rv-auto { font-size: .8rem; font-weight: 600; color: #8a5a00; background: var(--accent-soft); border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; }
 .pw-card > .rv-auto { margin-bottom: 10px; }
+.spike-src { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: rgba(0,0,0,.06); color: inherit; }
+.spike-src a { color: inherit; text-decoration: underline; }
+.spike-src.dark { background: rgba(255,255,255,.22); }

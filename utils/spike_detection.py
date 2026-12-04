@@ -80,7 +80,9 @@ def process_new_report(report, threshold_percent, window_days):
         
         Alert(
             report_id=report.report_id,
-            message=reason,
+            message=(f"{report.vendor_name}: " + reason) if report.vendor_name else reason,
+            vendor_name=report.vendor_name,
+            vendor_id=report.vendor_id,
             severity=severity,
             product_name=Product.get(report.product_id).product_name,
             market_name=Market.get(report.market_id).market_name,

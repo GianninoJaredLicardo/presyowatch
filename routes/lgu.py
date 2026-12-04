@@ -1090,8 +1090,9 @@ def _alert_action(alert_id, status, label):
     if status == "escalated" and not alert.dti_status:
         alert.escalated_at, alert.dti_status = datetime.utcnow(), "new"  # appears in DTI's Cases
         notify_role("dti_da", f"New case: {alert.product_name}",
-                    f"{current_user.org_name or current_user.full_name} escalated a price spike at "
-                    f"{alert.market_name or 'a market'}" + (f" (₱{float(alert.reported_price):,.2f})" if alert.reported_price else "") + ".",
+                    f"{current_user.org_name or current_user.full_name} escalated a price spike"
+                    + (f" by {alert.vendor_name}" if alert.vendor_id and alert.vendor_name else "")
+                    + f" at {alert.market_name or 'a market'}" + (f" (₱{float(alert.reported_price):,.2f})" if alert.reported_price else "") + ".",
                     link="/dti/cases", icon="inbox", tone="warn")
     
     if status == "resolved":

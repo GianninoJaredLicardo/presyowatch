@@ -1,0 +1,11 @@
+{# Who the price spike is from: a registered vendor (linked), or another source such as LGU / DA monitoring. #}
+{% macro spike_source(a, dark=false) %}
+{% if a.vendor_id and a.vendor_name %}
+<span class="spike-src {{ 'dark' if dark }}"><i class="fa-solid fa-store"></i> Vendor:
+  <a href="{{ url_for('public.vendor_page', vendor_id=a.vendor_id) }}">{{ a.vendor_name }}</a></span>
+{% elif a.vendor_name %}
+<span class="spike-src {{ 'dark' if dark }}"><i class="fa-solid fa-clipboard-list"></i> Source: {{ a.vendor_name }} · market-wide price</span>
+{% else %}
+<span class="spike-src {{ 'dark' if dark }}"><i class="fa-solid fa-circle-question"></i> Vendor not recorded</span>
+{% endif %}
+{% endmacro %}

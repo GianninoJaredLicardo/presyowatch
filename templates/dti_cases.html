@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_spike_source.html" import spike_source with context %}
 {% block title %}Cases — PresyoWatch{% endblock %}
 {% block content %}
 {% set labels = {'new': ('New', 'blue'), 'investigating': ('Investigating', 'pending'), 'closed': ('Closed', 'gray')} %}
@@ -21,6 +22,7 @@
         <div class="dti-case-id">Case #{{ a.alert_id }} · escalated {{ (a.escalated_at or a.created_at)|timeago }}</div>
         <b class="dti-case-title">{{ a.product_name }}</b>
         <small class="d-block text-muted"><i class="fa-solid fa-location-dot"></i> {{ a.market_name or '—' }}</small>
+        <small class="d-block mt-1">{{ spike_source(a) }}</small>
       </div>
       <span class="pill {{ st[1] }}">{{ st[0] }}</span>
     </div>
