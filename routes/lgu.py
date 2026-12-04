@@ -166,6 +166,7 @@ def _act_on_vendor(report, status, note):
     vendor, listing = _report_target(report)
     if vendor is None:
         return None
+    by_shopper = report.user_id != vendor.user_id  # vs. the vendor's own posted price
     product = Product.get(report.product_id)
     item = listing.name if listing else (product.product_name if product else "an item")
     price = f"₱{float(report.price):,.2f}"
@@ -174,7 +175,9 @@ def _act_on_vendor(report, status, note):
     now = datetime.utcnow()
 
     if status == "verified":  # report confirmed: formal price warning
-        warning = (f"A shopper's report on your price for {item}, {price}, was verified by your LGU{_srp_text(report.product_id)}. "
+        warning = ((f"A shopper's report on your price for {item}, {price}, was verified by your LGU" if by_shopper
+                    else f"Your LGU reviewed your posted price for {item}, {price}, which was detected as a price spike")
+                   + f"{_srp_text(report.product_id)}. "
                    "Please review and adjust your price." + lgu_note)
         if listing:
             listing.lgu_warning, listing.lgu_warned_at = warning, now
@@ -189,15 +192,18 @@ def _act_on_vendor(report, status, note):
             listing.price_flagged_at = now
             listing.save()
         notify(vendor.user_id, f"{item} was flagged for overpricing",
-               f"Your LGU flagged your price for {item}, {price}, after a shopper's report{_srp_text(report.product_id)}. "
+               f"Your LGU flagged your price for {item}, {price}, "
+               + ("after a shopper's report" if by_shopper else "after it was detected as a price spike")
+               + f"{_srp_text(report.product_id)}. "
                + ("Shoppers now see an overpricing notice on this item. " if listing else "")
                + "Lower the price, then ask your LGU to remove the flag." + lgu_note,
                link=link, icon="flag", tone="bad")
         action = f"{item} flagged for overpricing on {vendor.business_name or vendor.full_name}'s stall"
         log_action(current_user, "listing_flagged", f"{vendor.business_name or vendor.full_name} · {item} {price} (report #{report.report_id})")
     else:  # rejected: no action, just let the vendor know
-        notify(vendor.user_id, f"Report on {item} dismissed",
-               f"Your LGU reviewed a shopper's report on your price for {item} ({price}) and dismissed it. No action needed." + lgu_note,
+        notify(vendor.user_id, f"Report on {item} dismissed" if by_shopper else f"Price on {item} reviewed",
+               f"Your LGU reviewed {'a shopper' + chr(39) + 's report on ' if by_shopper else ''}your price for {item} ({price}) "
+               "and found no problem. No action needed." + lgu_note,
                link="/vendor/listings", icon="circle-check", tone="good")
         action = f"{vendor.business_name or vendor.full_name} notified, no action taken"
     return action

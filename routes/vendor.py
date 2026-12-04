@@ -46,7 +46,8 @@ def _apply_price(listing, new_price):
     if listing.product_id and current_user.market_id:
         report, is_spike = create_report(
             current_user.user_id, listing.product_id, current_user.market_id, new_price,
-            date.today(), vendor_name=current_user.business_name,
+            date.today(), vendor_name=current_user.business_name or current_user.full_name,
+            vendor_id=current_user.user_id, listing_id=listing.listing_id,
         )
         return is_spike
     return False
@@ -200,7 +201,8 @@ def listing_form(listing_id=None):
         elif product_id and current_user.market_id:
             create_report(
                 current_user.user_id, product_id, current_user.market_id, price,
-                date.today(), vendor_name=current_user.business_name,
+                date.today(), vendor_name=current_user.business_name or current_user.full_name,
+                vendor_id=current_user.user_id, listing_id=listing.listing_id,
             )
 
         if product_id and new_price is None:
