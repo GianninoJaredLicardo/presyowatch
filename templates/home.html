@@ -253,7 +253,8 @@
   <div class="lp-ticker" role="region" aria-label="Latest verified prices">
     <div class="lbl"><span class="live"></span> LIVE PRICES</div>
     <div class="viewport">
-      <div class="track">
+      {# Same reading speed whatever the number of items (~5 s per price) instead of a fixed 38 s loop. #}
+      <div class="track" style="animation-duration: {{ [priced|length * 5, 38]|max }}s">
         {# The list is repeated so the scroll loops seamlessly; copies after the first are hidden from screen readers. #}
         {% for copy in range(2 if priced|length > 3 else 8) %}{% for i in priced %}
         <span class="lp-tick" {% if copy %}aria-hidden="true"{% endif %}>
