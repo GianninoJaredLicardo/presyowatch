@@ -1940,3 +1940,4 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .sx-note { font-size: .8rem; color: #6b5a4e; background: rgba(255,255,255,.7); border-radius: 10px; padding: 7px 10px; margin-top: 6px; text-align: left; }
 .dti-enforce { border-top: 1px dashed var(--line); padding-top: 8px; }
 .dti-enforce .sx-label { color: var(--muted); }
+.qr-card-img { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 auto; border-radius: 14px; box-shadow: 0 6px 20px rgba(20,40,20,.12); }

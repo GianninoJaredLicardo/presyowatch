@@ -176,6 +176,25 @@ def vendor_qr(vendor_id):
     return _png(vendor_qr_url(public_base_url(), vendor_id, vendor.qr_version or 0))
 
 
+@bp.route("/qr/vendor/<int:vendor_id>/card.png")
+def vendor_qr_card(vendor_id):
+    """Printable QR card with the stall's name (what the vendor downloads and prints)."""
+    from utils.qr_generator import vendor_qr_card as make_card
+    vendor = User.get(vendor_id)
+    if vendor is None or vendor.role != "vendor" or vendor.qr_revoked_at:
+        abort(404)
+    market = Market.get(vendor.market_id) if vendor.market_id else None
+    png = make_card(vendor_qr_url(public_base_url(), vendor_id, vendor.qr_version or 0),
+                    vendor.business_name or vendor.full_name,
+                    f"{market.market_name}{', ' + market.city if market.city else ''}" if market else None,
+                    verified=bool(vendor.is_verified_vendor))
+    name = "".join(ch if ch.isalnum() else "-" for ch in (vendor.business_name or "vendor").lower()).strip("-")
+    resp = send_file(BytesIO(png), mimetype="image/png", download_name=f"presyowatch-qr-{name or 'vendor'}.png",
+                     as_attachment=request.args.get("download") == "1")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.route("/qr/site.png")
 def site_qr():
     return _png(public_base_url())
