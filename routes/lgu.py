@@ -125,17 +125,27 @@ def report_detail(report_id):
 
 
 def _notify_report_reviewed(report, status):
+    """Acknowledge the shopper who reported the price (the vendor is notified separately)."""
     reporter = User.get(report.user_id)
     if reporter is None or reporter.role not in ("resident", "vendor"):
         return
+    if report.vendor_id and report.vendor_id == reporter.user_id:
+        return  # the vendor's own posted price: they already got the warning
     product = Product.get(report.product_id)
-    item = f"{product.product_name if product else 'Item'} at ₱{float(report.price):,.2f}"
-    title, icon, tone = {
-        "verified": ("Your price report was verified", "circle-check", "good"),
-        "rejected": ("Your price report was rejected", "circle-xmark", "bad"),
-        "flagged": ("Your price report was flagged for follow-up", "flag", "warn"),
-    }[status]
-    message = f"{item}." + (f" LGU note: {report.verification_notes}" if report.verification_notes else "")
+    item = f"{product.product_name if product else 'the item'} at ₱{float(report.price):,.2f}"
+    where = f" from {report.vendor_name}" if report.vendor_name else ""
+    if status == "verified":
+        title, icon, tone = "Thanks! Your price report was confirmed", "circle-check", "good"
+        message = (f"Your LGU confirmed your report on {item}{where}. The item is now flagged as overpriced "
+                   "for shoppers and the vendor has been warned.")
+    elif status == "rejected":
+        title, icon, tone = "Your price report was reviewed", "circle-info", "info"
+        message = f"Your LGU checked your report on {item}{where} and found no overpricing. Thank you for reporting."
+    else:
+        title, icon, tone = "Your price report was flagged for follow-up", "flag", "warn"
+        message = f"Your LGU is following up on your report on {item}{where}."
+    if report.verification_notes:
+        message += f" LGU note: {report.verification_notes}"
     link = url_for("resident.dashboard") if reporter.role == "resident" else url_for("vendor.prices")
     notify(reporter.user_id, title, message, link=link, icon=icon, tone=tone)
 
@@ -174,7 +184,25 @@ def _act_on_vendor(report, status, note):
     link = url_for("vendor.listing_form", listing_id=listing.listing_id) if listing else "/vendor/listings"
     now = datetime.utcnow()
 
-    if status == "verified":  # report confirmed: formal price warning
+    if status == "approve":  # Verify queue approval: flag the item as overpriced AND warn the vendor
+        if listing:
+            listing.is_price_flagged = True
+            listing.price_flag_reason = f"{item} at {price} is above the standard price" + (f". LGU note: {note}" if note else "")
+            listing.price_flagged_at = now
+            listing.lgu_warning = (f"Your price for {item}, {price}, was confirmed as overpriced by your LGU"
+                                   f"{_srp_text(report.product_id)}. Please lower it." + lgu_note)
+            listing.lgu_warned_at = now
+            listing.save()
+        notify(vendor.user_id, f"Price warning: {item} flagged as overpriced",
+               (f"Your LGU confirmed a shopper's report on your price for {item}, {price}" if by_shopper
+                else f"Your LGU confirmed that your posted price for {item}, {price}, is a price spike")
+               + f"{_srp_text(report.product_id)}. "
+               + ("Shoppers now see an overpricing notice on this item. " if listing else "")
+               + "Lower the price, then ask your LGU to remove the flag." + lgu_note,
+               link=link, icon="triangle-exclamation", tone="bad")
+        action = f"{item} flagged as overpriced and {vendor.business_name or vendor.full_name} warned"
+        log_action(current_user, "listing_flagged", f"{vendor.business_name or vendor.full_name} · {item} {price} (report #{report.report_id})")
+    elif status == "verified":  # spike enforcement "Warn vendor": formal price warning only
         warning = ((f"A shopper's report on your price for {item}, {price}, was verified by your LGU" if by_shopper
                     else f"Your LGU reviewed your posted price for {item}, {price}, which was detected as a price spike")
                    + f"{_srp_text(report.product_id)}. "
@@ -229,7 +257,7 @@ def _review_report(report_id, status, label):
     report.verified_by = current_user.user_id
     report.verified_at = datetime.utcnow()
     report.verification_notes = request.form.get("notes", "").strip()[:500] or None
-    report.vendor_action = _act_on_vendor(report, status, report.verification_notes)
+    report.vendor_action = _act_on_vendor(report, "approve" if status == "verified" else status, report.verification_notes)
     report.save()
     _notify_report_reviewed(report, status)
     if status == "verified":

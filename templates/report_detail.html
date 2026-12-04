@@ -29,12 +29,11 @@
 <form method="POST" class="pw-card">
   <input type="hidden" name="next" value="/lgu/reports/{{ report.report_id }}">
   <textarea class="input-pw mb-2" name="notes" placeholder="Note to the vendor (optional)..."></textarea>
-    <div class="rv-hint"><i class="fa-solid fa-circle-info"></i> <b>Approve</b> sends the vendor a price warning ·
-      <b>Flag</b> marks the item as overpriced · <b>Reject</b> dismisses it. The vendor is notified either way.</div>
+    <div class="rv-hint"><i class="fa-solid fa-circle-info"></i> <b>Approve</b> flags the item as overpriced on the vendor's page and
+      warns the vendor · <b>Reject</b> dismisses the report. The vendor and the shopper who reported it are notified.</div>
   <div class="d-flex justify-content-around">
     <button class="btn-approve btn-soft btn-sm-pw" formaction="{{ url_for('lgu.verify_report', report_id=report.report_id) }}">Approve</button>
     <button class="btn-red btn-soft btn-sm-pw" formaction="{{ url_for('lgu.reject_report', report_id=report.report_id) }}">Reject</button>
-    <button class="btn-flag btn-soft btn-sm-pw" formaction="{{ url_for('lgu.flag_report', report_id=report.report_id) }}">Flag</button>
   </div>
 </form>
 {% else %}
