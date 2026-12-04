@@ -70,13 +70,13 @@ PLANS = {
     "monthly": {
         "name": "Basic", "billing": "Monthly", "price": 999, "days": 30, "period": "month",
         "tagline": "For a single market office getting started",
-        "limits": {"markets": 3, "exports": 10, "log_days": 7},
+        "limits": {"markets": 80, "exports": 100, "log_days": 7},
         "access": set(),
     },
     "quarterly": {
         "name": "Standard", "billing": "Quarterly", "price": 2499, "days": 91, "period": "quarter",
         "tagline": "For LGUs that coordinate with DTI",
-        "limits": {"markets": 10, "exports": 50, "log_days": 30},
+        "limits": {"markets": 150, "exports": 300, "log_days": 30},
         "access": {"excel_export", "share_dti", "escalate_dti", "srp_upload", "qr_zip"},
     },
     "annual": {

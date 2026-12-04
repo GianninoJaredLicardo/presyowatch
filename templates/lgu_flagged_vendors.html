@@ -1,100 +1,188 @@
 {% extends "base.html" %}
+{% set shell = 'wide' %}
 {% block title %}Flagged Vendors — PresyoWatch{% endblock %}
 {% block content %}
+{% set over = flagged|selectattr('deviation', 'gt', 0)|list %}
+{% set n_flagged = flagged|selectattr('is_price_flagged')|list|length %}
+{% set n_warned = flagged|selectattr('warned_at')|list|length %}
+{% set n_vendors = flagged|map(attribute='vendor_id')|unique|list|length %}
 
-<div class="d-flex justify-content-between align-items-center mt-3 mb-3">
-  <h4 class="page-title mb-0"><i class="fa-solid fa-triangle-exclamation"></i> Flagged Vendors</h4>
-  <a href="{{ url_for('lgu.dashboard') }}" class="btn-pw-outline btn-sm-pw">Back to Dashboard</a>
-</div>
+<div class="fv">
+  <div class="fv-head">
+    <div>
+      <h4 class="mb-1"><i class="fa-solid fa-triangle-exclamation"></i> Flagged Vendors</h4>
+      <p class="fv-sub">Vendor prices above the DTI Suggested Retail Price (SRP). Warn the vendor, flag the item for shoppers, or suspend the stall.</p>
+    </div>
+    <a href="{{ url_for('lgu.dashboard') }}" class="fv-back"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+  </div>
 
-<p class="text-muted small mb-3">This list shows vendors whose current listing prices exceed the standard DTI SRP baseline.</p>
-{% if not can_act %}
-<div class="note-box mb-3"><i class="fa-solid fa-circle-info"></i>
-  <div>View only. Warning, flagging or suspending vendors is handled by the LGU, which monitors the markets.</div></div>
-{% endif %}
+  {% if not can_act %}
+  <div class="note-box mb-3"><i class="fa-solid fa-circle-info"></i>
+    <div>View only. Warning, flagging or suspending vendors is handled by the LGU, which monitors the markets.</div></div>
+  {% endif %}
 
-<div class="card p-3 shadow-sm">
+  <div class="fv-stats">
+    <div class="fv-stat red"><span><i class="fa-solid fa-arrow-trend-up"></i></span><div><b>{{ over|length }}</b><small>Items above SRP</small></div></div>
+    <div class="fv-stat amber"><span><i class="fa-solid fa-store"></i></span><div><b>{{ n_vendors }}</b><small>Vendors involved</small></div></div>
+    <div class="fv-stat flag"><span><i class="fa-solid fa-flag"></i></span><div><b>{{ n_flagged }}</b><small>Flagged for shoppers</small></div></div>
+    <div class="fv-stat blue"><span><i class="fa-solid fa-bell"></i></span><div><b>{{ n_warned }}</b><small>Warned</small></div></div>
+  </div>
+
   {% if flagged %}
-    <div class="table-responsive">
-      <table class="table table-sm align-middle">
-        <thead class="table-light">
-          <tr>
-            <th>Vendor Name</th>
-            <th>Commodity</th>
-            <th class="text-end">Vendor Price</th>
-            <th class="text-end">Standard Price (SRP)</th>
-            <th class="text-end text-danger">Overprice Amount</th>
-            <th class="text-end">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in flagged %}
-          <tr>
-            <td class="fw-semibold">{{ item.vendor_name }}</td>
-            <td>{{ item.product_name }}</td>
-            <td class="text-end fw-bold">₱{{ "%.2f"|format(item.vendor_price) }}
-              {% if item.prev_price and item.vendor_price > item.prev_price %}
-              <div class="small text-danger fw-normal" title="Raised from ₱{{ '%.2f'|format(item.prev_price) }}">
-                <i class="fa-solid fa-arrow-up"></i> from ₱{{ "%.2f"|format(item.prev_price) }}</div>
-              {% endif %}
-            </td>
-            <td class="text-end text-muted">₱{{ "%.2f"|format(item.standard_price) }}</td>
-            <td class="text-end fw-bold">{% if item.deviation > 0 %}<span class="text-danger">+₱{{ "%.2f"|format(item.deviation) }}</span>{% else %}<span class="text-success" title="Now at or below SRP — you can remove the flag">Within SRP</span>{% endif %}</td>
-            <td class="text-end">
-              <div class="d-flex gap-1 justify-content-end align-items-center flex-wrap">
-                {% if item.vendor_status == 'suspended' %}<span class="pill red">Suspended</span>{% endif %}
-                {% if item.is_price_flagged and not can_act %}<span class="pill red"><i class="fa-solid fa-flag"></i> Flagged</span>{% endif %}
-                {% if can_act %}
-                <a href="{{ url_for('lgu.manage', tab='vendors', q=item.vendor_name) }}" class="btn-pw-outline btn-xs-pw">View</a>
-                  {% if item.warned_at %}
-                    <span class="pill pending" title="Sent {{ item.warned_at|localtime }}. Clears when the vendor updates this listing.">Warned</span>
-                  {% else %}
-                    <form method="POST" action="{{ url_for('lgu.warn_vendor', listing_id=item.listing_id) }}" class="d-inline"
-                          data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"
-                          onsubmit="var n = prompt('Send a price warning to ' + this.dataset.vendor + ' about ' + this.dataset.product + '.\nOptional note to include:', ''); if (n === null) return false; this.note.value = n; return true;">
-                      <input type="hidden" name="note">
-                      <button class="btn-pw btn-xs-pw"><i class="fa-solid fa-bell"></i> Warn</button>
-                    </form>
-                  {% endif %}
-                  {% if item.is_price_flagged %}
-                    <form method="POST" action="{{ url_for('lgu.unflag_listing', listing_id=item.listing_id) }}" class="d-inline"
-                          data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"
-                          onsubmit="return confirm('Remove the overpricing flag from ' + this.dataset.product + ' (' + this.dataset.vendor + ')?')">
-                      <button class="btn-soft btn-xs-pw" title="This item is flagged for overpricing. Click to remove the flag."><i class="fa-solid fa-flag"></i> Unflag</button>
-                    </form>
-                  {% else %}
-                    <form method="POST" action="{{ url_for('lgu.flag_listing', listing_id=item.listing_id) }}" class="d-inline"
-                          data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"
-                          onsubmit="var n = prompt('Flag ' + this.dataset.product + ' from ' + this.dataset.vendor + ' for overpricing?\nShoppers will see an overpricing notice on this item only.\nOptional note:', ''); if (n === null) return false; this.note.value = n; return true;">
-                      <input type="hidden" name="note">
-                      <button class="btn-danger-soft btn-xs-pw"><i class="fa-solid fa-flag"></i> Flag</button>
-                    </form>
-                  {% endif %}
-                  {% if item.vendor_status == 'suspended' %}
-                    <form method="POST" action="{{ url_for('lgu.reactivate_vendor', vendor_id=item.vendor_id) }}" class="d-inline">
-                      <button class="btn-soft btn-xs-pw">Reactivate</button>
-                    </form>
-                  {% else %}
-                    <form method="POST" action="{{ url_for('lgu.suspend_vendor', vendor_id=item.vendor_id) }}" class="d-inline"
-                          data-vendor="{{ item.vendor_name }}" onsubmit="return confirm('Suspend ' + this.dataset.vendor + '? They will not be able to log in.')">
-                      <button class="btn-danger-soft btn-xs-pw">Suspend</button>
-                    </form>
-                  {% endif %}
-                {% endif %}
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <div class="fv-tools">
+    <div class="fv-search"><i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" id="fvSearch" placeholder="Search vendor or commodity…" autocomplete="off"></div>
+    <div class="fv-chips" role="tablist">
+      <button type="button" class="on" data-f="all">All <b>{{ flagged|length }}</b></button>
+      <button type="button" data-f="open">Needs action <b>{{ flagged|rejectattr('is_price_flagged')|rejectattr('warned_at')|selectattr('deviation', 'gt', 0)|list|length }}</b></button>
+      <button type="button" data-f="flagged">Flagged <b>{{ n_flagged }}</b></button>
+      <button type="button" data-f="warned">Warned <b>{{ n_warned }}</b></button>
     </div>
+  </div>
+
+  <div class="fv-grid" id="fvGrid">
+    {% for item in flagged %}
+    {% set pct = (100 * item.deviation / item.standard_price) if item.standard_price else 0 %}
+    {% set level = 'high' if pct >= 30 else ('mid' if pct >= 10 else ('low' if item.deviation > 0 else 'ok')) %}
+    <article class="fv-card {{ level }}" data-q="{{ (item.vendor_name ~ ' ' ~ item.product_name)|lower }}"
+             data-flagged="{{ 1 if item.is_price_flagged else 0 }}" data-warned="{{ 1 if item.warned_at else 0 }}"
+             data-open="{{ 1 if (item.deviation > 0 and not item.is_price_flagged and not item.warned_at) else 0 }}">
+      <div class="fv-card-top">
+        <span class="fv-avatar">{{ (item.vendor_name or '?')[:1]|upper }}</span>
+        <div class="fv-who">
+          <b>{{ item.vendor_name }}</b>
+          <small><i class="fa-solid fa-basket-shopping"></i> {{ item.product_name }}</small>
+        </div>
+        {% if item.deviation > 0 %}<span class="fv-pct {{ level }}">+{{ '%.0f'|format(pct) }}%</span>
+        {% else %}<span class="fv-pct ok"><i class="fa-solid fa-check"></i> Within SRP</span>{% endif %}
+      </div>
+
+      <div class="fv-prices">
+        <div><small>Vendor price</small><b class="{{ 'text-danger' if item.deviation > 0 }}">₱{{ '{:,.2f}'.format(item.vendor_price) }}</b>
+          {% if item.prev_price and item.vendor_price > item.prev_price %}<em><i class="fa-solid fa-arrow-up"></i> from ₱{{ '{:,.2f}'.format(item.prev_price) }}</em>{% endif %}</div>
+        <div><small>DTI SRP</small><b>₱{{ '{:,.2f}'.format(item.standard_price) }}</b></div>
+        <div><small>Over by</small><b class="{{ 'text-danger' if item.deviation > 0 else 'text-success' }}">{% if item.deviation > 0 %}+₱{{ '{:,.2f}'.format(item.deviation) }}{% else %}—{% endif %}</b></div>
+      </div>
+      <div class="fv-bar"><span style="width: {{ [[pct, 0]|max * 2, 100]|min }}%"></span></div>
+
+      {% if item.vendor_status == 'suspended' or item.is_price_flagged or item.warned_at %}
+      <div class="fv-tags">
+        {% if item.vendor_status == 'suspended' %}<span class="fv-tag red"><i class="fa-solid fa-ban"></i> Stall suspended</span>{% endif %}
+        {% if item.is_price_flagged %}<span class="fv-tag red"><i class="fa-solid fa-flag"></i> Flagged for shoppers</span>{% endif %}
+        {% if item.warned_at %}<span class="fv-tag amber" title="Clears when the vendor updates this listing"><i class="fa-solid fa-bell"></i> Warned {{ item.warned_at|localtime('%b %d') }}</span>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if can_act %}
+      <div class="fv-actions"><div class="fv-acts">
+        {% if not item.warned_at %}
+        <button type="button" class="fv-btn warn" data-fv-open="warn" data-url="{{ url_for('lgu.warn_vendor', listing_id=item.listing_id) }}"
+                data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"><i class="fa-solid fa-bell"></i> Warn</button>
+        {% endif %}
+        {% if item.is_price_flagged %}
+        <form method="POST" action="{{ url_for('lgu.unflag_listing', listing_id=item.listing_id) }}"
+              data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"
+              onsubmit="return confirm('Remove the overpricing flag from ' + this.dataset.product + ' (' + this.dataset.vendor + ')?')">
+          <button class="fv-btn ok"><i class="fa-solid fa-flag-checkered"></i> Unflag</button></form>
+        {% else %}
+        <button type="button" class="fv-btn flag" data-fv-open="flag" data-url="{{ url_for('lgu.flag_listing', listing_id=item.listing_id) }}"
+                data-vendor="{{ item.vendor_name }}" data-product="{{ item.product_name }}"><i class="fa-solid fa-flag"></i> Flag</button>
+        {% endif %}
+        {% if item.vendor_status == 'suspended' %}
+        <form method="POST" action="{{ url_for('lgu.reactivate_vendor', vendor_id=item.vendor_id) }}">
+          <button class="fv-btn ok"><i class="fa-solid fa-rotate-left"></i> Reactivate</button></form>
+        {% else %}
+        <form method="POST" action="{{ url_for('lgu.suspend_vendor', vendor_id=item.vendor_id) }}"
+              data-vendor="{{ item.vendor_name }}" onsubmit="return confirm('Suspend ' + this.dataset.vendor + '? They will not be able to log in.')">
+          <button class="fv-btn danger"><i class="fa-solid fa-ban"></i> Suspend</button></form>
+        {% endif %}
+        </div>
+        <a class="fv-btn ghost icon" href="{{ url_for('lgu.manage', tab='vendors', q=item.vendor_name) }}" title="View vendor" aria-label="View {{ item.vendor_name }}"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <div class="fv-none" id="fvNone" hidden><i class="fa-solid fa-magnifying-glass"></i> No vendors match.</div>
+
   {% else %}
-    <div class="text-center py-5 text-muted">
-      <i class="fa-solid fa-check-circle fs-1 text-success mb-3"></i>
-      <h5>No Flagged Vendors</h5>
-      <p>All vendor prices are currently within the standard DTI SRP range.</p>
-    </div>
+  <div class="fv-empty">
+    <span><i class="fa-solid fa-circle-check"></i></span>
+    <h5>No flagged vendors</h5>
+    <p>All vendor prices are within the DTI SRP.</p>
+  </div>
   {% endif %}
 </div>
 
+{% if can_act and flagged %}
+<!-- Warn / flag: optional note to the vendor -->
+<div class="fv-modal" id="fvModal" hidden role="dialog" aria-modal="true" aria-labelledby="fvModalTitle">
+  <form method="POST" class="fv-modal-card" id="fvModalForm">
+    <span class="fv-modal-icon" id="fvModalIcon"></span>
+    <h5 id="fvModalTitle"></h5>
+    <p id="fvModalText"></p>
+    <textarea class="input-pw" name="note" rows="3" maxlength="300" placeholder="Note to the vendor (optional)"></textarea>
+    <div class="fv-modal-btns">
+      <button type="button" class="fv-btn ghost" data-fv-close>Cancel</button>
+      <button type="submit" class="fv-btn" id="fvModalGo"></button>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const grid = document.getElementById('fvGrid');
+  if (!grid) return;
+  const cards = [...grid.querySelectorAll('.fv-card')], none = document.getElementById('fvNone');
+  const search = document.getElementById('fvSearch');
+  let filter = 'all';
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    cards.forEach((c) => {
+      const ok = (!q || c.dataset.q.includes(q)) && (filter === 'all' || c.dataset[filter] === '1');
+      c.hidden = !ok; if (ok) shown++;
+    });
+    none.hidden = shown > 0;
+  }
+  search.addEventListener('input', apply);
+  document.querySelectorAll('.fv-chips button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.fv-chips button').forEach((x) => x.classList.toggle('on', x === b));
+    filter = b.dataset.f; apply();
+  }));
+
+  const modal = document.getElementById('fvModal');
+  if (!modal) return;
+  const form = document.getElementById('fvModalForm'), go = document.getElementById('fvModalGo');
+  const KIND = {
+    warn: { icon: 'fa-bell', cls: 'warn', title: 'Send a price warning',
+            text: (v, p) => `${v} will be notified that their price for ${p} is above the DTI SRP and asked to adjust it.`, btn: 'Send warning' },
+    flag: { icon: 'fa-flag', cls: 'flag', title: 'Flag for overpricing',
+            text: (v, p) => `Shoppers will see an overpricing notice on ${p} from ${v}. Their other items are not affected.`, btn: 'Flag item' },
+  };
+  document.querySelectorAll('[data-fv-open]').forEach((b) => b.addEventListener('click', () => {
+    const k = KIND[b.dataset.fvOpen];
+    form.action = b.dataset.url;
+    form.note.value = '';
+    document.getElementById('fvModalIcon').className = 'fv-modal-icon ' + k.cls;
+    document.getElementById('fvModalIcon').innerHTML = `<i class="fa-solid ${k.icon}"></i>`;
+    document.getElementById('fvModalTitle').textContent = k.title;
+    document.getElementById('fvModalText').textContent = k.text(b.dataset.vendor, b.dataset.product);
+    go.className = 'fv-btn ' + k.cls + ' solid';
+    go.innerHTML = `<i class="fa-solid ${k.icon}"></i> ${k.btn}`;
+    go.disabled = false;
+    modal.hidden = false;
+    document.body.classList.add('acct-out-open');
+    form.note.focus();
+  }));
+  const close = () => { modal.hidden = true; document.body.classList.remove('acct-out-open'); };
+  modal.querySelector('[data-fv-close]').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+  form.addEventListener('submit', () => { go.disabled = true; go.innerHTML = '<span class="notif-spin"></span> Saving…'; });
+})();
+</script>
 {% endblock %}
