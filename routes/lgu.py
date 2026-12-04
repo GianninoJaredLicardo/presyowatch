@@ -1136,7 +1136,7 @@ def enforce_alert(alert_id):
     if vendor is None and report is not None and action != "dismiss":
         vendor, _ = _report_target(report)
     if action != "dismiss" and (vendor is None or vendor.role != "vendor"):
-        flash("This spike is a market-wide price with no single vendor to act on. Dismiss it or refer it to DTI.", "warning")
+        flash("This spike is a market-wide price with no single vendor to act on. Mark it reviewed instead.", "warning")
         return back
 
     note = request.form.get("note", "").strip()[:300] or None

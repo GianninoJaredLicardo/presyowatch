@@ -127,6 +127,8 @@ def localtime(value, fmt="%b %d, %I:%M %p"):
 
 
 def peso(value):
+    if value is None or value == "":
+        return "—"  # missing price: show a dash instead of failing the whole page
     return f"{float(value):,.2f}"
 
 

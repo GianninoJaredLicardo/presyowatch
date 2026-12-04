@@ -23,15 +23,6 @@
 <div class="sx-row sub">
   <form method="POST" action="{{ url }}"><input type="hidden" name="action" value="dismiss">
     <button class="sx-btn ghost" title="The price is justified. Close the alert with no action"><i class="fa-solid fa-check"></i> {{ 'Dismiss' if a.vendor_id else 'Mark reviewed' }}</button></form>
-  {% if current_user.role == 'dti_da' %}
-  {% elif a.status == 'escalated' %}
-    <span class="sx-btn ghost is-static"><i class="fa-solid fa-share"></i> Referred to DTI</span>
-  {% elif plan_allows('escalate_dti') %}
-    <form method="POST" action="{{ url_for('lgu.escalate_alert', alert_id=a.alert_id) }}">
-      <button class="sx-btn ghost" title="Send to DTI/DA as a case (e.g. repeat price gouging)"><i class="fa-solid fa-share"></i> Refer to DTI</button></form>
-  {% else %}
-    <a class="sx-btn ghost locked" href="{{ url_for('lgu.subscription') }}#comparePlans" title="Available on {{ plans_with('escalate_dti') }}"><i class="fa-solid fa-lock"></i> Refer to DTI</a>
-  {% endif %}
   {% if a.report_id and current_user.role != 'dti_da' %}<a class="sx-btn ghost" href="{{ url_for('lgu.report_detail', report_id=a.report_id) }}"><i class="fa-solid fa-magnifying-glass"></i> Details</a>{% endif %}
 </div>
 {% endif %}
