@@ -24,7 +24,8 @@
   {% endif %}
 </div>
 
-{% if report.status == 'pending' %}
+{% if report.needs_review %}
+{% if report.status == 'flagged' %}<div class="rv-auto"><i class="fa-solid fa-bolt"></i> Auto-flagged by price-spike detection{% if report.spike_percent %}: {{ '%.0f'|format(report.spike_percent) }}% above normal{% endif %}. Needs your decision.</div>{% endif %}
 <form method="POST" class="pw-card">
   <input type="hidden" name="next" value="/lgu/reports/{{ report.report_id }}">
   <textarea class="input-pw mb-2" name="notes" placeholder="Note to the vendor (optional)..."></textarea>

@@ -279,6 +279,12 @@ class PriceReport(Model):
     }
     date_fields = ("report_date",)
 
+    @property
+    def needs_review(self):
+        """Still waiting for an LGU decision: pending, or auto-flagged by spike detection
+        (status "flagged" but no LGU officer has decided it yet)."""
+        return self.status == "pending" or (self.status == "flagged" and not self.verified_by)
+
 
 class Alert(Model):
     collection = "alerts"

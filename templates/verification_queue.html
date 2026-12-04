@@ -20,7 +20,8 @@
   <div class="meta">{{ market.market_name }} · {{ user.full_name }}</div>
   <div class="meta mb-2">{{ r.created_at|localtime }}{% if r.photo_path %} · <a href="{{ file_url(r.photo_path, 'uploads/') }}" target="_blank"><i class="fa-solid fa-camera"></i> Photo attached</a>{% endif %}</div>
 
-  {% if r.status == 'pending' %}
+  {% if r.needs_review %}
+  {% if r.status == 'flagged' %}<div class="rv-auto"><i class="fa-solid fa-bolt"></i> Auto-flagged by price-spike detection{% if r.spike_percent %}: {{ '%.0f'|format(r.spike_percent) }}% above normal{% endif %}. Needs your decision.</div>{% endif %}
   <form method="POST">
     <input type="hidden" name="next" value="{{ url_for('lgu.verification_queue', status=status) }}">
     <textarea class="input-pw mb-2" name="notes" placeholder="Note to the vendor (optional)..."></textarea>
