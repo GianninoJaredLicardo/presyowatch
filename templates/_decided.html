@@ -1,0 +1,12 @@
+{# A report the LGU already decided: what was done, by whom and when (no buttons). #}
+{% macro decided(r, deciders) %}
+{% set kind = {'verified': ('Approved', 'circle-check'), 'rejected': ('Rejected', 'circle-xmark'), 'flagged': ('Flagged', 'flag')}.get(r.status, (r.status|title, 'circle-info')) %}
+<div class="rv-decided {{ r.status }}">
+  <i class="fa-solid fa-{{ kind[1] }}"></i>
+  <div>
+    <b>{{ kind[0] }}</b>{% if r.verified_at %} · {{ r.verified_at|localtime('%b %d, %Y %I:%M %p') }}{% endif %}{% if deciders.get(r.verified_by) %} · by {{ deciders[r.verified_by] }}{% endif %}
+    {% if r.vendor_action %}<small><i class="fa-solid fa-store"></i> {{ r.vendor_action }}</small>{% endif %}
+    {% if r.verification_notes %}<small><i class="fa-regular fa-comment"></i> {{ r.verification_notes }}</small>{% endif %}
+  </div>
+</div>
+{% endmacro %}

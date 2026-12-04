@@ -78,7 +78,7 @@ def dashboard():
     return render_template(
         "lgu_dashboard.html",
         plan=PLANS[sub.plan], sub=sub,
-        pending_count=PriceReport.count(status="pending") + PriceReport.count(status="flagged"),
+        pending_count=PriceReport.count(status="pending"),
         alert_count=len(open_alerts),
         vendor_count=len(vendors),
         verified_count=PriceReport.count(status="verified"),
@@ -104,7 +104,7 @@ def verification_queue():
         for r in reports
         if r.product_id in products and r.market_id in markets and users.get(r.user_id)
     ]
-    return render_template("verification_queue.html", rows=rows, status=status)
+    return render_template("verification_queue.html", rows=rows, status=status, deciders=_deciders(r for r, *_ in rows))
 
 
 @bp.route("/reports/<int:report_id>")
@@ -114,7 +114,7 @@ def report_detail(report_id):
     return render_template(
         "report_detail.html", report=report, product=Product.get_or_404(report.product_id),
         market=Market.get_or_404(report.market_id), reporter=User.get_or_404(report.user_id),
-        alerts=Alert.find(report_id=report_id),
+        alerts=Alert.find(report_id=report_id), deciders=_deciders([report]),
     )
 
 
@@ -197,8 +197,22 @@ def _act_on_vendor(report, status, note):
     return action
 
 
+REVIEWED = {"verified": "approved", "rejected": "rejected", "flagged": "flagged"}
+
+
+def _deciders(reports):
+    """{user_id: name} of the LGU staff who decided these reports."""
+    ids = {r.verified_by for r in reports if r.status != "pending" and r.verified_by}
+    users = {i: User.get(i) for i in ids}
+    return {i: (u.org_name or u.full_name) for i, u in users.items() if u}
+
+
 def _review_report(report_id, status, label):
     report = PriceReport.get_or_404(report_id)
+    dest = request.form.get("next", "")
+    if report.status != "pending":  # already decided (e.g. a double click or a second LGU officer)
+        flash(f"Report #{report_id} was already {REVIEWED.get(report.status, report.status)}. Each report is decided once.", "info")
+        return redirect(dest if dest.startswith("/lgu/") else url_for("lgu.verification_queue"))
     report.status = status
     report.verified_by = current_user.user_id
     report.verified_at = datetime.utcnow()
