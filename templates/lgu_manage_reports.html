@@ -10,7 +10,7 @@
 
 {% for a in alerts %}
 <div class="spike-card {{ '' if (a.severity == 'high' or a.status == 'escalated') else 'warn' }}">
-  <div class="title">⚠ {{ a.product_name }} Price Spike</div>
+  <div class="title">⚠ Overpricing: {{ a.product_name }}{% if a.vendor_name %} · {{ a.vendor_name }}{% endif %}</div>
   <div class="small ms-3">{{ a.market_name }} · <span class="text-uppercase">{{ a.status }}</span></div>
   <div class="small ms-3 mt-1">{{ spike_source(a) }}</div>
   <div class="spike-grid">

@@ -33,7 +33,6 @@ NAV = {
     ],
     "dti": [
         ("Home", "house", "dti.dashboard", ()),
-        ("SRP", "tags", "dti.srp", ()),
         ("Monitor", "scale-balanced", "dti.monitor", ()),
         ("Cases", "gavel", "dti.cases", ()),
         ("Reports", "file-lines", "dti.reports", ()),

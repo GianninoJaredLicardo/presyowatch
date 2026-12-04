@@ -29,7 +29,6 @@
 {% endif %}
 
 <div class="dti-actions">
-  <a href="{{ url_for('dti.srp') }}"><i class="fa-solid fa-tags"></i><b>Set SRP</b><small>Issue price bulletins</small></a>
   <a href="{{ url_for('dti.monitor') }}"><i class="fa-solid fa-scale-balanced"></i><b>Monitor</b><small>Check compliance</small></a>
   <a href="{{ url_for('dti.cases') }}"><i class="fa-solid fa-gavel"></i><b>Cases</b><small>Escalations &amp; notices</small></a>
   <a href="{{ url_for('dti.reports') }}"><i class="fa-solid fa-file-lines"></i><b>Reports</b><small>Exports &amp; LGU reports</small></a>
@@ -82,15 +81,7 @@
 {% endfor %}
 {% endif %}
 
-<h5 class="page-title sm">SRP bulletin</h5>
-<a href="{{ url_for('dti.srp') }}" class="pw-card action-card">
-  <span class="action-icon dti-icon"><i class="fa-solid fa-file-invoice"></i></span>
-  <div>
-    <div class="action-title">{{ srp_count }} commodit{{ 'y' if srp_count == 1 else 'ies' }} with an SRP</div>
-    <div class="action-sub">{% if last_bulletin %}Last updated {{ last_bulletin.strftime('%B %d, %Y') }}{% else %}No SRP issued yet{% endif %}</div>
-  </div>
-  <i class="fa-solid fa-chevron-right action-go"></i>
-</a>
+
 
 <h5 class="page-title sm">Reports shared by LGUs</h5>
 <div class="pw-card white">

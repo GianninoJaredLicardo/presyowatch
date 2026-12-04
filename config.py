@@ -54,7 +54,7 @@ class Config:
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max photo upload
 
     # Business rule: flag a report as a possible price spike / gouging
-    # when it exceeds the recent market average (or DTI SRP) by this ratio.
+    # when it exceeds the recent market average by this ratio.
     SPIKE_THRESHOLD_PERCENT = 20.0
 
     # Number of days considered "recent" when computing the rolling
@@ -97,7 +97,6 @@ PLAN_FEATURES = [
     ("excel_export", "Excel (.xlsx) reports (PDF and CSV are in every plan)", "feature"),
     ("share_dti", "Share reports with DTI", "feature"),
     ("escalate_dti", "Escalate price spikes to DTI", "feature"),
-    ("srp_upload", "Update SRP baselines from Excel/CSV", "feature"),
     ("qr_zip", "Download all market QR codes at once (.zip)", "feature"),
     ("custom_threshold", "Custom price-spike threshold", "feature"),
     ("log_days", "System log history", "limit"),

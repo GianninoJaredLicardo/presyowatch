@@ -4,17 +4,14 @@ LGU market-price upload: an Excel/CSV price-monitoring sheet becomes verified pr
 Each row needs a commodity and a price. The market and the monitoring date come from the
 row's own Market / Date columns when the file has them, otherwise from the choices on the
 upload form. Uploaded prices are LGU-verified, so they show up right away in price trends,
-price search, comparisons and the DTI monitor. Prices far above the recent average or SRP
-still raise a price-spike alert for the LGU dashboard.
+price search, comparisons and the DTI monitor. They are market-wide prices, not one vendor's,
+so they don't raise price-spike alerts: spike detection is about vendors who overprice.
 """
 import re
 from datetime import date, datetime, timedelta
 
-from config import Config
-from models import Alert, Market, PriceReport, Product
+from models import Market, PriceReport, Product
 from utils.csv_import import parse_listing_file
-from utils.helpers import get_settings
-from utils.spike_detection import evaluate_report
 from utils.srp_import import _key, build_matcher
 
 SOURCE = "LGU price monitoring"
@@ -65,7 +62,6 @@ def apply_price_file(raw, filename, user, default_market_id=None, default_date=N
     default_market = next((m for m in markets if m.market_id == default_market_id), None)
     today = date.today()
     default_date = default_date or today
-    threshold = get_settings()["spike_threshold"]
     now = datetime.utcnow()
 
     # Prices already on file, so uploading the same sheet twice doesn't double-count.
@@ -116,16 +112,7 @@ def apply_price_file(raw, filename, user, default_market_id=None, default_date=N
             verification_notes=f"Uploaded by {user.org_name or user.full_name} ({filename})"[:500],
             vendor_name=SOURCE,
         ).save()
-        is_spike, pct, reason, baseline = evaluate_report(report, threshold, Config.RECENT_WINDOW_DAYS)
-        report.spike_percent = pct
-        if is_spike:
-            report.is_spike = True
-            Alert(report_id=report.report_id, message=reason, vendor_name=SOURCE, severity="high" if pct >= 50 else "medium",
-                  product_name=product.product_name, market_name=market.market_name, reported_price=price,
-                  baseline=round(baseline, 2), spike_percent=pct, status="open").save()
-            spikes.append(f"{product.product_name} at {market.market_name} (+{pct:.0f}%)")
-        report.save()
         saved.append({"id": report.report_id, "name": product.product_name, "unit": product.unit,
-                      "market": market.market_name, "date": day, "price": price, "spike": is_spike})
+                      "market": market.market_name, "date": day, "price": price, "spike": False})
 
     return {"saved": saved, "spikes": spikes, "duplicates": duplicates, "problems": problems + skipped}

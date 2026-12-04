@@ -10,7 +10,7 @@ from flask import (
 )
 from flask_login import current_user
 
-from config import PLANS
+from config import PLANS, Config
 from models import (
     Alert, AuditLog, BillingRecord, DtiSrp, Listing, Market, PriceReport, Product, ReportExport,
     Payment, Subscription, User,
@@ -44,9 +44,15 @@ def _users_for(reports):
     return {uid: User.get(uid) for uid in {r.user_id for r in reports}}
 
 
+MARKET_WIDE_SOURCES = ("LGU price monitoring", "DA Bantay Presyo (prevailing retail price)")
+
+
 def _open_alerts():
+    """Open overpricing alerts. Spike detection is about vendors who overprice, so alerts from
+    market-wide prices (DA / LGU monitoring, created before this rule) are left out."""
     return sorted(
-        (a for a in Alert.all() if a.status not in ("resolved", "dismissed", None)),
+        (a for a in Alert.all() if a.status not in ("resolved", "dismissed", None)
+         and not (not a.vendor_id and a.vendor_name in MARKET_WIDE_SOURCES)),
         key=lambda a: a.created_at, reverse=True,
     )
 
@@ -166,9 +172,14 @@ def _report_target(report):
     return vendor, listing
 
 
-def _srp_text(product_id):
-    srp = max(DtiSrp.find(product_id=product_id), key=lambda s: (s.bulletin_date, s.srp_id), default=None) if product_id else None
-    return f" (DTI SRP ₱{float(srp.srp_price):,.2f})" if srp else ""
+def _srp_text(product_id, market_id=None):
+    """Short '(market average ₱X)' note for messages to vendors. The market average is the basis."""
+    from utils.spike_detection import get_recent_average
+    market = Market.get(market_id) if market_id else None
+    if not product_id or market is None:
+        return ""
+    avg = get_recent_average(product_id, market.city, Config.RECENT_WINDOW_DAYS)
+    return f" (market average ₱{avg:,.2f})" if avg else ""
 
 
 def _act_on_vendor(report, status, note):
@@ -187,16 +198,16 @@ def _act_on_vendor(report, status, note):
     if status == "approve":  # Verify queue approval: flag the item as overpriced AND warn the vendor
         if listing:
             listing.is_price_flagged = True
-            listing.price_flag_reason = f"{item} at {price} is above the standard price" + (f". LGU note: {note}" if note else "")
+            listing.price_flag_reason = f"{item} at {price} is above the market price" + (f". LGU note: {note}" if note else "")
             listing.price_flagged_at = now
             listing.lgu_warning = (f"Your price for {item}, {price}, was confirmed as overpriced by your LGU"
-                                   f"{_srp_text(report.product_id)}. Please lower it." + lgu_note)
+                                   f"{_srp_text(report.product_id, report.market_id)}. Please lower it." + lgu_note)
             listing.lgu_warned_at = now
             listing.save()
         notify(vendor.user_id, f"Price warning: {item} flagged as overpriced",
                (f"Your LGU confirmed a shopper's report on your price for {item}, {price}" if by_shopper
                 else f"Your LGU confirmed that your posted price for {item}, {price}, is a price spike")
-               + f"{_srp_text(report.product_id)}. "
+               + f"{_srp_text(report.product_id, report.market_id)}. "
                + ("Shoppers now see an overpricing notice on this item. " if listing else "")
                + "Lower the price, then ask your LGU to remove the flag." + lgu_note,
                link=link, icon="triangle-exclamation", tone="bad")
@@ -205,7 +216,7 @@ def _act_on_vendor(report, status, note):
     elif status == "verified":  # spike enforcement "Warn vendor": formal price warning only
         warning = ((f"A shopper's report on your price for {item}, {price}, was verified by your LGU" if by_shopper
                     else f"Your LGU reviewed your posted price for {item}, {price}, which was detected as a price spike")
-                   + f"{_srp_text(report.product_id)}. "
+                   + f"{_srp_text(report.product_id, report.market_id)}. "
                    "Please review and adjust your price." + lgu_note)
         if listing:
             listing.lgu_warning, listing.lgu_warned_at = warning, now
@@ -216,13 +227,13 @@ def _act_on_vendor(report, status, note):
     elif status == "flagged":  # overpricing: the item is publicly flagged
         if listing:
             listing.is_price_flagged = True
-            listing.price_flag_reason = f"{item} at {price} is above the standard price" + (f". LGU note: {note}" if note else "")
+            listing.price_flag_reason = f"{item} at {price} is above the market price" + (f". LGU note: {note}" if note else "")
             listing.price_flagged_at = now
             listing.save()
         notify(vendor.user_id, f"{item} was flagged for overpricing",
                f"Your LGU flagged your price for {item}, {price}, "
                + ("after a shopper's report" if by_shopper else "after it was detected as a price spike")
-               + f"{_srp_text(report.product_id)}. "
+               + f"{_srp_text(report.product_id, report.market_id)}. "
                + ("Shoppers now see an overpricing notice on this item. " if listing else "")
                + "Lower the price, then ask your LGU to remove the flag." + lgu_note,
                link=link, icon="flag", tone="bad")
@@ -510,16 +521,11 @@ def upload_prices():
         flash(f"Couldn't read \"{file.filename}\". Please check the file and try again.", "danger")
         return redirect(back)
 
-    n, spikes, dup, problems = len(result["saved"]), result["spikes"], result["duplicates"], result["problems"]
+    n, dup, problems = len(result["saved"]), result["duplicates"], result["problems"]
     log_action(current_user, "prices_uploaded",
-               f"{file.filename}: {n} price{'s' if n != 1 else ''} added, {len(spikes)} spike{'s' if len(spikes) != 1 else ''}, "
-               f"{dup} already on file, {len(problems)} not used")
-    if spikes:
-        notify_role("lgu_staff", f"{len(spikes)} price spike{'s' if len(spikes) != 1 else ''} in uploaded prices",
-                    "; ".join(spikes[:3]) + ("…" if len(spikes) > 3 else ""), link="/lgu/dashboard",
-                    icon="triangle-exclamation", tone="bad")
+               f"{file.filename}: {n} price{'s' if n != 1 else ''} added, {dup} already on file, {len(problems)} not used")
     session["price_upload"] = {
-        "file": file.filename[:80], "saved": n, "duplicates": dup, "spikes": spikes[:10], "spike_count": len(spikes),
+        "file": file.filename[:80], "saved": n, "duplicates": dup,
         "problems": [p[:140] for p in problems[:12]], "problem_count": len(problems),
         "ids": [x["id"] for x in result["saved"][:60]],
     }
@@ -554,18 +560,27 @@ def flagged_vendors():
     vendors = {v.user_id: v for v in User.find(role="vendor")}
     products = Product.index()
     
-    srps = {}
-    for srp in DtiSrp.all():
-        current = srps.get(srp.product_id)
-        if current is None or (srp.bulletin_date, srp.srp_id) > (current.bulletin_date, current.srp_id):
-            srps[srp.product_id] = srp
+    # Basis: the market average of each item per city over the recent window (not the DTI SRP).
+    # A listing shows here when it is above that average by the price-spike threshold.
+    markets = Market.index()
+    since = date.today() - timedelta(days=Config.RECENT_WINDOW_DAYS)
+    prices = defaultdict(list)
+    for r in PriceReport.find(("report_date", ">=", since)):
+        m = markets.get(r.market_id)
+        if m is not None and r.price:
+            prices[(r.product_id, m.city)].append(float(r.price))
+    averages = {k: sum(v) / len(v) for k, v in prices.items()}
+    threshold = get_settings()["spike_threshold"]
 
     flagged = []
     for l in listings:
-        if l.product_id and l.product_id in srps and l.price:
-            srp_price = float(srps[l.product_id].srp_price)
+        vendor = vendors.get(l.vendor_id)
+        city = markets[vendor.market_id].city if vendor and vendor.market_id in markets else None
+        avg = averages.get((l.product_id, city)) if l.product_id else None
+        if avg and l.price:
+            srp_price = round(avg, 2)  # the market average (kept under the old name for the template)
             # Keep flagged items listed even after the price drops, so the LGU can unflag them.
-            if float(l.price) > srp_price or l.is_price_flagged:
+            if float(l.price) >= srp_price * (1 + threshold / 100) or l.is_price_flagged:
                 vendor = vendors.get(l.vendor_id)
                 product = products.get(l.product_id)
                 deviation = float(l.price) - srp_price
@@ -601,7 +616,7 @@ def flag_listing(listing_id):
     vendor = User.get(listing.vendor_id)
     note = request.form.get("note", "").strip()[:300]
     listing.is_price_flagged = True
-    listing.price_flag_reason = (f"{listing.name} at ₱{float(listing.price):,.2f} is above the standard price"
+    listing.price_flag_reason = (f"{listing.name} at ₱{float(listing.price):,.2f} is above the market price"
                                  + (f". LGU note: {note}" if note else ""))
     listing.price_flagged_at = datetime.utcnow()
     listing.save()
@@ -638,12 +653,11 @@ def unflag_listing(listing_id):
 def warn_vendor(listing_id):
     listing = Listing.get_or_404(listing_id)
     vendor = User.get(listing.vendor_id)
-    srp = max((s for s in DtiSrp.find(product_id=listing.product_id)),
-              key=lambda s: (s.bulletin_date, s.srp_id), default=None) if listing.product_id else None
-    srp_text = f" (DTI SRP ₱{float(srp.srp_price):,.2f})" if srp else ""
+    vmarket = vendor.market_id if vendor else None
+    avg_text = _srp_text(listing.product_id, vmarket)
     note = request.form.get("note", "").strip()[:300]
     listing.lgu_warning = (f"Your price for {listing.name}, ₱{float(listing.price):,.2f}, is above the "
-                           f"standard price{srp_text}. Please review and adjust it." + (f" LGU note: {note}" if note else ""))
+                           f"market price{avg_text}. Please review and adjust it." + (f" LGU note: {note}" if note else ""))
     listing.lgu_warned_at = datetime.utcnow()
     listing.save()
     notify(listing.vendor_id, "Price warning from your LGU", listing.lgu_warning,

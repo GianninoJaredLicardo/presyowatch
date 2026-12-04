@@ -49,15 +49,16 @@
 {% if spikes %}
   {% for spike in spikes %}
   <div class="spike-card center mb-3">
-    <div class="title">Price Spike Detected!</div>
-    <p>{{ spike.product_name }} at {{ spike.market_name }}: ₱{{ spike.reported_price|peso }}<br>
-       — {{ '%.0f'|format(spike.spike_percent or 0) }}% above normal ({{ spike.status }})</p>
+    <div class="title"><i class="fa-solid fa-triangle-exclamation"></i> Overpricing Detected!</div>
+    <p>{% if spike.vendor_name %}<b>{{ spike.vendor_name }}</b> is selling {% endif %}{{ spike.product_name }} at {{ spike.market_name }}
+       for <b>₱{{ spike.reported_price|peso }}</b><br>
+       {{ '%.0f'|format(spike.spike_percent or 0) }}% above the normal price{% if spike.baseline %} of ₱{{ spike.baseline|peso }}{% endif %}</p>
     <p class="mb-2">{{ spike_source(spike) }}</p>
     {{ spike_actions(spike) }}
   </div>
   {% endfor %}
 {% else %}
-<div class="pw-card text-center"><b style="color:var(--title)">No active price spikes. 🎉</b></div>
+<div class="pw-card text-center"><b style="color:var(--title)">No vendor overpricing detected. 🎉</b></div>
 {% endif %}
 
 <!-- Flagged Vendors Button -->
@@ -75,12 +76,7 @@
   <i class="fa-solid fa-chevron-right"></i>
 </a>
 
-<!-- DTI SRP Management Button -->
-<div class="mt-2 mb-3">
-  <a href="{{ url_for('lgu.srp_management') }}" class="btn-pw-outline w-100" style="padding: 12px; border-radius: 12px; font-weight: 600; display: block; text-decoration: none; text-align: center; color: #0D5C36; border: 2px solid #0D5C36;">
-    <i class="fa-solid fa-tags"></i> Manage SRP Baselines
-  </a>
-</div>
+
 
 <!-- Recent Activity -->
 <div id="recent-activity" class="mt-4 pt-2">

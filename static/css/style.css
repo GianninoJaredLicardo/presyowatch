@@ -1768,7 +1768,7 @@ td.au-details { display: table-cell; white-space: nowrap; overflow: hidden; text
 .pu-cta small { display: block; color: var(--muted); font-size: .78rem; }
 .pu-cta > .fa-chevron-right { color: var(--primary); }
 .pu-result { margin-bottom: 12px; padding: 16px; }
-.pu-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pu-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pu-stats > div { text-align: center; padding: 8px 4px; border-radius: 12px; background: var(--surface-2); }
 .pu-stats b { display: block; font-size: 1.25rem; line-height: 1.1; color: var(--title); }
 .pu-stats small { font-size: .7rem; color: var(--muted); }

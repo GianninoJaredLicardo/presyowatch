@@ -42,15 +42,10 @@ def evaluate_report(report, threshold_percent, window_days):
     recent_avg = get_recent_average(
         report.product_id, market.city, window_days, exclude_report_id=report.report_id
     )
-    srp = get_latest_srp(report.product_id)
-
-    # Use whichever baseline is available. If both exist, use the lower one to be safer.
-    if recent_avg is not None and srp is not None:
-        baseline = min(recent_avg, srp)
-    else:
-        baseline = recent_avg if recent_avg is not None else srp
-        
-    baseline_label = "recent market average" if recent_avg is not None else "DTI SRP"
+    # The basis is the market itself: the average price of this item in the same city over the
+    # recent window (the DTI SRP is not used).
+    baseline = recent_avg
+    baseline_label = f"{window_days}-day market average"
 
     if baseline is None or baseline <= 0:
         # If there's absolutely no baseline, we cannot determine a spike.

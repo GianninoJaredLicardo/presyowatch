@@ -17,21 +17,14 @@
   </div>
   <div class="pu-stats">
     <div class="ok"><b>{{ last.saved }}</b><small>price{{ 's' if last.saved != 1 }} added</small></div>
-    <div class="{{ 'bad' if last.spike_count else '' }}"><b>{{ last.spike_count }}</b><small>price spike{{ 's' if last.spike_count != 1 }}</small></div>
     <div><b>{{ last.duplicates }}</b><small>already on file</small></div>
     <div class="{{ 'warn' if last.problem_count else '' }}"><b>{{ last.problem_count }}</b><small>not used</small></div>
   </div>
-  {% if last.spikes %}
-  <div class="pu-list bad"><b><i class="fa-solid fa-triangle-exclamation"></i> Spike alerts created</b>
-    <ul>{% for s in last.spikes %}<li>{{ s }}</li>{% endfor %}</ul>
-    <a class="small fw-semibold" href="{{ url_for('lgu.dashboard') }}">Review on the dashboard →</a></div>
-  {% endif %}
   {% if last.problems %}
   <details class="pu-list warn" {{ 'open' if not last.saved }}><summary><b><i class="fa-solid fa-circle-info"></i> Rows not used ({{ last.problem_count }})</b></summary>
     <ul>{% for p in last.problems %}<li>{{ p }}</li>{% endfor %}
       {% if last.problem_count > last.problems|length %}<li>and {{ last.problem_count - last.problems|length }} more</li>{% endif %}</ul>
-    <small class="text-muted">Commodity names must match a registered commodity (English or Filipino name). New commodities can be added on
-      <a href="{{ url_for('lgu.srp_management') }}">SRP Baselines</a>.</small></details>
+    <small class="text-muted">Commodity names must match a registered commodity (English or Filipino name).</small></details>
   {% endif %}
 </div>
 {% endif %}
@@ -107,7 +100,7 @@
         <tr class="{{ 'is-new' if r.report_id in new_ids }}">
           <td><span class="fw-semibold">{{ p.product_name if p else r.commodity_name }}</span>
             {% if r.report_id in new_ids %}<small class="srp-new-tag ms-1">New</small>{% endif %}
-            {% if r.is_spike %}<small class="d-block text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation"></i> +{{ '%.0f'|format(r.spike_percent or 0) }}% spike</small>{% endif %}</td>
+            </td>
           <td class="small text-muted">{{ m.market_name if m else r.market_name }}</td>
           <td class="text-end fw-bold text-nowrap">₱{{ '%.2f'|format(r.price|float) }}<small class="d-block text-muted fw-normal">/{{ p.unit if p else 'unit' }}</small></td>
           <td class="text-end small text-muted text-nowrap">{{ r.report_date.strftime('%b %d, %Y') if r.report_date else '' }}</td>

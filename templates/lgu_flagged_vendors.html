@@ -11,7 +11,7 @@
   <div class="fv-head">
     <div>
       <h4 class="mb-1"><i class="fa-solid fa-triangle-exclamation"></i> Flagged Vendors</h4>
-      <p class="fv-sub">Vendor prices above the DTI Suggested Retail Price (SRP). Warn the vendor, flag the item for shoppers, or suspend the stall.</p>
+      <p class="fv-sub">Vendor prices well above the market average (the average price of the item in the same city over the last 14 days). Warn the vendor, flag the item for shoppers, or suspend the stall.</p>
     </div>
     <a href="{{ url_for('lgu.dashboard') }}" class="fv-back"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
   </div>
@@ -22,7 +22,7 @@
   {% endif %}
 
   <div class="fv-stats">
-    <div class="fv-stat red"><span><i class="fa-solid fa-arrow-trend-up"></i></span><div><b>{{ over|length }}</b><small>Items above SRP</small></div></div>
+    <div class="fv-stat red"><span><i class="fa-solid fa-arrow-trend-up"></i></span><div><b>{{ over|length }}</b><small>Items above market</small></div></div>
     <div class="fv-stat amber"><span><i class="fa-solid fa-store"></i></span><div><b>{{ n_vendors }}</b><small>Vendors involved</small></div></div>
     <div class="fv-stat flag"><span><i class="fa-solid fa-flag"></i></span><div><b>{{ n_flagged }}</b><small>Flagged for shoppers</small></div></div>
     <div class="fv-stat blue"><span><i class="fa-solid fa-bell"></i></span><div><b>{{ n_warned }}</b><small>Warned</small></div></div>
@@ -54,13 +54,13 @@
           <small><i class="fa-solid fa-basket-shopping"></i> {{ item.product_name }}</small>
         </div>
         {% if item.deviation > 0 %}<span class="fv-pct {{ level }}">+{{ '%.0f'|format(pct) }}%</span>
-        {% else %}<span class="fv-pct ok"><i class="fa-solid fa-check"></i> Within SRP</span>{% endif %}
+        {% else %}<span class="fv-pct ok"><i class="fa-solid fa-check"></i> Within market price</span>{% endif %}
       </div>
 
       <div class="fv-prices">
         <div><small>Vendor price</small><b class="{{ 'text-danger' if item.deviation > 0 }}">₱{{ '{:,.2f}'.format(item.vendor_price) }}</b>
           {% if item.prev_price and item.vendor_price > item.prev_price %}<em><i class="fa-solid fa-arrow-up"></i> from ₱{{ '{:,.2f}'.format(item.prev_price) }}</em>{% endif %}</div>
-        <div><small>DTI SRP</small><b>₱{{ '{:,.2f}'.format(item.standard_price) }}</b></div>
+        <div><small>Market avg</small><b>₱{{ '{:,.2f}'.format(item.standard_price) }}</b></div>
         <div><small>Over by</small><b class="{{ 'text-danger' if item.deviation > 0 else 'text-success' }}">{% if item.deviation > 0 %}+₱{{ '{:,.2f}'.format(item.deviation) }}{% else %}—{% endif %}</b></div>
       </div>
       <div class="fv-bar"><span style="width: {{ [[pct, 0]|max * 2, 100]|min }}%"></span></div>
@@ -109,7 +109,7 @@
   <div class="fv-empty">
     <span><i class="fa-solid fa-circle-check"></i></span>
     <h5>No flagged vendors</h5>
-    <p>All vendor prices are within the DTI SRP.</p>
+    <p>All vendor prices are close to the market average.</p>
   </div>
   {% endif %}
 </div>
@@ -159,7 +159,7 @@
   const form = document.getElementById('fvModalForm'), go = document.getElementById('fvModalGo');
   const KIND = {
     warn: { icon: 'fa-bell', cls: 'warn', title: 'Send a price warning',
-            text: (v, p) => `${v} will be notified that their price for ${p} is above the DTI SRP and asked to adjust it.`, btn: 'Send warning' },
+            text: (v, p) => `${v} will be notified that their price for ${p} is above the market price and asked to adjust it.`, btn: 'Send warning' },
     flag: { icon: 'fa-flag', cls: 'flag', title: 'Flag for overpricing',
             text: (v, p) => `Shoppers will see an overpricing notice on ${p} from ${v}. Their other items are not affected.`, btn: 'Flag item' },
   };
