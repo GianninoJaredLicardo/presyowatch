@@ -7,6 +7,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from extensions import get_db
+from utils import read_cache
 
 
 @transactional
@@ -82,11 +83,39 @@ class Model:
             db = get_db()
             counter = db.collection("counters").document(self.collection)
             setattr(self, self.id_field, _bump_counter(db.transaction(), counter))
-        self._col().document(str(getattr(self, self.id_field))).set(self.to_dict())
+        try:
+            self._col().document(str(getattr(self, self.id_field))).set(self.to_dict())
+        finally:
+            read_cache.invalidate(self.collection)
         return self
 
     def delete(self):
-        self._col().document(str(getattr(self, self.id_field))).delete()
+        try:
+            self._col().document(str(getattr(self, self.id_field))).delete()
+        finally:
+            read_cache.invalidate(self.collection)
+
+    # ---- read cache (see utils/read_cache.py) --------------------------
+    def _clone(self):
+        """Copy handed to callers, so changing a result never changes the cached one."""
+        new = object.__new__(type(self))
+        new.__dict__.update({k: (v.copy() if isinstance(v, (list, dict)) else v) for k, v in self.__dict__.items()})
+        return new
+
+    @classmethod
+    def _cached(cls, key, load):
+        """Return a cached query result, or run load() and cache it. Results are Model objects,
+        lists of them, None or ints; objects are cloned on the way out."""
+        hit, value = read_cache.get(cls.collection, key)
+        if not hit:
+            gen = read_cache.generation(cls.collection)
+            value = load()
+            read_cache.put(cls.collection, key, value, gen)
+        if isinstance(value, list):
+            return [o._clone() for o in value]
+        if isinstance(value, Model):
+            return value._clone()
+        return value
 
     # ---- querying ------------------------------------------------------
     @classmethod
@@ -101,7 +130,8 @@ class Model:
     @classmethod
     def find(cls, *conditions, **equals):
         """conditions: (field, op, value) tuples; equals: field=value equality filters."""
-        return [cls._from_snapshot(s) for s in cls._query(conditions, equals).stream()]
+        key = repr(("find", conditions, sorted(equals.items())))
+        return cls._cached(key, lambda: [cls._from_snapshot(s) for s in cls._query(conditions, equals).stream()])
 
     @classmethod
     def all(cls):
@@ -109,19 +139,25 @@ class Model:
 
     @classmethod
     def first(cls, **equals):
-        for snap in cls._query((), equals).limit(1).stream():
-            return cls._from_snapshot(snap)
-        return None
+        def load():
+            for snap in cls._query((), equals).limit(1).stream():
+                return cls._from_snapshot(snap)
+            return None
+        return cls._cached(repr(("first", sorted(equals.items()))), load)
 
     @classmethod
     def count(cls, **equals):
-        result = cls._query((), equals).count(alias="n").get()
-        return int(result[0][0].value)
+        def load():
+            result = cls._query((), equals).count(alias="n").get()
+            return int(result[0][0].value)
+        return cls._cached(repr(("count", sorted(equals.items()))), load)
 
     @classmethod
     def get(cls, id_):
-        snap = cls._col().document(str(id_)).get()
-        return cls._from_snapshot(snap) if snap.exists else None
+        def load():
+            snap = cls._col().document(str(id_)).get()
+            return cls._from_snapshot(snap) if snap.exists else None
+        return cls._cached(repr(("get", str(id_))), load)
 
     @classmethod
     def get_or_404(cls, id_):
@@ -477,7 +513,10 @@ class Payment(Model):
         so the return page and the webhook can't both apply the same payment."""
         db = get_db()
         updates["paid_at"] = datetime.utcnow()
-        ok = _claim_pending(db.transaction(), self._col().document(str(self.payment_id)), updates)
+        try:
+            ok = _claim_pending(db.transaction(), self._col().document(str(self.payment_id)), updates)
+        finally:
+            read_cache.invalidate(self.collection)
         if ok:
             self.status = "paid"
             for k, v in updates.items():

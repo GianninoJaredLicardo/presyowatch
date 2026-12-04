@@ -77,8 +77,13 @@ def home_endpoint_for(user):
 
 # ---- system settings ------------------------------------------------------
 def get_settings():
-    snap = get_db().collection("settings").document("system").get()
-    data = snap.to_dict() if snap.exists else {}
+    from utils import read_cache
+    hit, data = read_cache.get("settings", "system")
+    if not hit:
+        gen = read_cache.generation("settings")
+        snap = get_db().collection("settings").document("system").get()
+        data = snap.to_dict() if snap.exists else {}
+        read_cache.put("settings", "system", data, gen)
     return {
         "spike_threshold": float(data.get("spike_threshold", Config.SPIKE_THRESHOLD_PERCENT)),
         "email_notifications": bool(data.get("email_notifications", True)),
@@ -87,7 +92,11 @@ def get_settings():
 
 
 def save_settings(**values):
-    get_db().collection("settings").document("system").set(values, merge=True)
+    from utils import read_cache
+    try:
+        get_db().collection("settings").document("system").set(values, merge=True)
+    finally:
+        read_cache.invalidate("settings")
 
 
 # ---- audit log ------------------------------------------------------------
